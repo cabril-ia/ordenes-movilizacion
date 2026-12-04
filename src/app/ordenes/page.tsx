@@ -18,6 +18,7 @@ import {
   CarFront,
   CalendarDays,
   MapPin,
+  Trash2,
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
@@ -33,6 +34,7 @@ type Orden = {
   id: string;
   numero_orden: number;
   fecha: string;
+  tarjeta: string | null;
   unidad_administrativa: string;
   conductor_id: string;
   vehiculo_id: string;
@@ -116,6 +118,9 @@ export default function OrdenesPage() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [mensaje, setMensaje] = useState("");
+  const [ordenParaAnular, setOrdenParaAnular] = useState<Orden | null>(null);
+  const [motivoAnulacion, setMotivoAnulacion] = useState("");
+  const [anulando, setAnulando] = useState(false);
 
   const cargarOrdenes = useCallback(async () => {
     setCargando(true);
@@ -223,6 +228,10 @@ export default function OrdenesPage() {
     (orden) => orden.estado === "rechazada"
   ).length;
 
+  const anuladas = ordenes.filter(
+    (orden) => orden.estado === "anulada"
+  ).length;
+
   function obtenerIniciales(nombre: string) {
     const palabras = nombre.trim().split(/\s+/).filter(Boolean);
 
@@ -282,6 +291,57 @@ export default function OrdenesPage() {
 
   function puedeCrear() {
     return rol === "administrador" || rol === "operador";
+  }
+
+  async function confirmarAnulacion() {
+    if (!ordenParaAnular) return;
+
+    const motivo = motivoAnulacion.trim();
+
+    if (motivo.length < 3) {
+      setError("Debes escribir un motivo de anulación de al menos 3 caracteres.");
+      return;
+    }
+
+    setAnulando(true);
+    setError("");
+    setMensaje("");
+
+    try {
+      const respuesta = await fetch(
+        `/api/ordenes/${ordenParaAnular.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            accion: "anular",
+            motivo,
+          }),
+        }
+      );
+
+      const datos = await respuesta.json();
+
+      if (!respuesta.ok) {
+        throw new Error(datos.error || "No se pudo anular la orden.");
+      }
+
+      setMensaje(datos.mensaje || "Orden anulada correctamente.");
+      setOrdenParaAnular(null);
+      setMotivoAnulacion("");
+
+      await cargarOrdenes();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Ocurrió un error al anular la orden."
+      );
+    } finally {
+      setAnulando(false);
+    }
   }
 
   return (
@@ -345,7 +405,7 @@ export default function OrdenesPage() {
         )}
 
         {/* ESTADÍSTICAS */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium text-slate-500">
@@ -401,6 +461,20 @@ export default function OrdenesPage() {
               {rechazadas}
             </p>
           </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium text-slate-500">
+                Órdenes Anuladas
+              </p>
+              <div className="rounded-lg bg-red-50 p-2 text-red-700">
+                <XCircle size={20} />
+              </div>
+            </div>
+            <p className="mt-3 text-3xl font-bold text-red-700">
+              {anuladas}
+            </p>
+          </div>
         </div>
 
         {/* LISTADO */}
@@ -447,10 +521,11 @@ export default function OrdenesPage() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1050px] text-left text-sm">
+            <table className="w-full min-w-[1150px] text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-5 py-4 font-semibold">N.º de orden</th>
+                  <th className="px-5 py-4 font-semibold">Tarjeta</th>
                   <th className="px-5 py-4 font-semibold">Conductor</th>
                   <th className="px-5 py-4 font-semibold">Vehículo</th>
                   <th className="px-5 py-4 font-semibold">Fecha y salida</th>
@@ -465,7 +540,7 @@ export default function OrdenesPage() {
               <tbody className="divide-y divide-slate-100">
                 {cargando ? (
                   <tr>
-                    <td colSpan={7} className="px-5 py-12 text-center">
+                    <td colSpan={8} className="px-5 py-12 text-center">
                       <Loader2
                         size={25}
                         className="mx-auto animate-spin text-teal-700"
@@ -477,7 +552,7 @@ export default function OrdenesPage() {
                   </tr>
                 ) : ordenesFiltradas.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-5 py-12 text-center">
+                    <td colSpan={8} className="px-5 py-12 text-center">
                       <ClipboardList
                         size={32}
                         className="mx-auto text-slate-300"
@@ -509,6 +584,13 @@ export default function OrdenesPage() {
                           <p className="mt-1 text-xs text-slate-400">
                             Orden institucional
                           </p>
+                        </td>
+
+                        {/* TARJETA */}
+                        <td className="px-5 py-4">
+                          <span className="inline-flex rounded-lg bg-teal-50 px-3 py-1.5 font-bold tracking-wide text-teal-800">
+                            {orden.tarjeta || "—"}
+                          </span>
                         </td>
 
                         {/* CONDUCTOR */}
@@ -632,6 +714,22 @@ export default function OrdenesPage() {
                                 <Pencil size={17} />
                               </span>
                             )}
+
+                            {rol === "administrador" && orden.estado !== "anulada" && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOrdenParaAnular(orden);
+                                  setMotivoAnulacion("");
+                                  setError("");
+                                  setMensaje("");
+                                }}
+                                title="Anular orden"
+                                className="rounded-lg p-2 text-slate-500 transition hover:bg-red-50 hover:text-red-700"
+                              >
+                                <Trash2 size={17} />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -655,6 +753,84 @@ export default function OrdenesPage() {
           </div>
         </div>
       </div>
+
+      {/* MODAL PARA ANULAR ORDEN */}
+      {ordenParaAnular && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-4 flex items-center gap-3">
+              <div className="rounded-xl bg-red-50 p-3 text-red-600">
+                <Trash2 size={22} />
+              </div>
+
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Anular orden
+                </h2>
+                <p className="text-sm text-slate-500">
+                  Orden #{ordenParaAnular.numero_orden}
+                </p>
+              </div>
+            </div>
+
+            <p className="mb-4 text-sm text-slate-600">
+              Esta acción cambiará el estado de la orden a anulada.
+              El registro se conservará en el sistema.
+            </p>
+
+            <label className="mb-2 block text-sm font-semibold text-slate-700">
+              Motivo de anulación *
+            </label>
+
+            <textarea
+              value={motivoAnulacion}
+              onChange={(e) => setMotivoAnulacion(e.target.value)}
+              rows={4}
+              maxLength={1000}
+              placeholder="Escribe el motivo por el cual se anula esta orden..."
+              disabled={anulando}
+              className="w-full resize-none rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-100"
+            />
+
+            <p className="mt-1 text-right text-xs text-slate-400">
+              {motivoAnulacion.length}/1000 caracteres
+            </p>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setOrdenParaAnular(null);
+                  setMotivoAnulacion("");
+                }}
+                disabled={anulando}
+                className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void confirmarAnulacion()}
+                disabled={anulando || motivoAnulacion.trim().length < 3}
+                className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {anulando ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    Anulando...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 size={16} />
+                    Confirmar anulación
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

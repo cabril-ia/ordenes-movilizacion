@@ -17,7 +17,7 @@ import {
   EyeOff,
 } from "lucide-react";
 
-type Rol = "administrador" | "operador" | "aprobador";
+type Rol = "administrador" | "operador";
 
 export default function NuevoUsuarioPage() {
   const router = useRouter();
@@ -344,7 +344,6 @@ export default function NuevoUsuarioPage() {
                   className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
                 >
                   <option value="operador">Operador</option>
-                  <option value="aprobador">Aprobador</option>
                   <option value="administrador">Administrador</option>
                 </select>
               </div>
@@ -368,12 +367,6 @@ export default function NuevoUsuarioPage() {
                   </p>
                 )}
 
-                {rol === "aprobador" && (
-                  <p className="text-sm text-slate-600">
-                    Puede consultar todas las órdenes y aprobarlas o
-                    rechazarlas.
-                  </p>
-                )}
               </div>
             </div>
 

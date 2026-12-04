@@ -15,6 +15,10 @@ const horaSchema = z.string().regex(
 const editarOrdenSchema = z.object({
   accion: z.literal("editar"),
   fecha: z.string().date("La fecha no es válida."),
+  tarjeta: z.string().regex(
+    /^[A-Z]{2}-\d{2}-\d{2}$/,
+    "El formato de la tarjeta no es válido."
+  ),
   conductor_id: z.string().uuid("Selecciona un conductor válido."),
   vehiculo_id: z.string().uuid("Selecciona un vehículo válido."),
   hora_salida: horaSchema,
@@ -91,6 +95,7 @@ async function verificarUsuario() {
     respuesta: null,
   };
 }
+
 // =====================================================
 // GET: CONSULTAR DETALLE DE UNA ORDEN E HISTORIAL
 // =====================================================
@@ -205,6 +210,7 @@ export async function GET(
     );
   }
 }
+
 // =====================================================
 // PATCH: EDITAR Y GESTIONAR ÓRDENES
 // =====================================================
@@ -266,6 +272,7 @@ export async function PATCH(
       const { error } = await supabase.rpc("actualizar_orden", {
         p_id: id,
         p_fecha: datos.fecha,
+        p_tarjeta: datos.tarjeta,
         p_conductor_id: datos.conductor_id,
         p_vehiculo_id: datos.vehiculo_id,
         p_hora_salida: datos.hora_salida,

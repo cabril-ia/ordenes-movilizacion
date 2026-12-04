@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -20,6 +19,7 @@ import {
   Truck,
   LogOut,
   ClipboardList,
+  FileSpreadsheet,
   RefreshCw,
 } from "lucide-react";
 
@@ -69,6 +69,11 @@ const menuAdministrador = [
     label: "Usuarios",
     icon: UserCog,
     href: "/usuarios",
+  },
+  {
+    label: "Reportes",
+    icon: FileSpreadsheet,
+    href: "/reportes",
   },
 ];
 
@@ -131,83 +136,81 @@ export default function Home() {
   const [errorOrdenes, setErrorOrdenes] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
 
-  
-useEffect(() => {
-  async function cargarPanel() {
-    const supabase = createClient();
-    let redirigiendo = false;
+  useEffect(() => {
+    async function cargarPanel() {
+      const supabase = createClient();
+      let redirigiendo = false;
 
-    try {
-      const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser();
+      try {
+        const {
+          data: { user },
+          error: authError,
+        } = await supabase.auth.getUser();
 
-      if (authError || !user) {
-        redirigiendo = true;
-        router.replace("/login");
-        return;
-      }
+        if (authError || !user) {
+          redirigiendo = true;
+          router.replace("/login");
+          return;
+        }
 
-      const { data: profile, error } = await supabase
-        .from("profiles")
-        .select("nombre, rol, activo")
-        .eq("id", user.id)
-        .maybeSingle();
+        const { data: profile, error } = await supabase
+          .from("profiles")
+          .select("nombre, rol, activo")
+          .eq("id", user.id)
+          .maybeSingle();
 
-      if (error || !profile || !profile.activo) {
-        await supabase.auth.signOut();
-        redirigiendo = true;
-        router.replace("/login");
-        return;
-      }
+        if (error || !profile || !profile.activo) {
+          await supabase.auth.signOut();
+          redirigiendo = true;
+          router.replace("/login");
+          return;
+        }
 
-      if (
-        profile.rol !== "administrador" &&
-        profile.rol !== "operador"
-      ) {
-        await supabase.auth.signOut();
-        redirigiendo = true;
-        router.replace("/login");
-        return;
-      }
+        if (
+          profile.rol !== "administrador" &&
+          profile.rol !== "operador"
+        ) {
+          await supabase.auth.signOut();
+          redirigiendo = true;
+          router.replace("/login");
+          return;
+        }
 
-      setNombre(profile.nombre || "Usuario");
-      setRol(profile.rol as Rol);
+        setNombre(profile.nombre || "Usuario");
+        setRol(profile.rol as Rol);
 
-      const response = await fetch("/api/ordenes", {
-        method: "GET",
-        cache: "no-store",
-      });
+        const response = await fetch("/api/ordenes", {
+          method: "GET",
+          cache: "no-store",
+        });
 
-      const resultado = await response.json();
+        const resultado = await response.json();
 
-      if (!response.ok) {
-        throw new Error(
-          resultado.error || "No fue posible cargar las órdenes."
+        if (!response.ok) {
+          throw new Error(
+            resultado.error || "No fue posible cargar las órdenes."
+          );
+        }
+
+        setOrdenes(resultado.data ?? []);
+      } catch (error) {
+        console.error("Error cargando el panel:", error);
+
+        setErrorOrdenes(
+          error instanceof Error
+            ? error.message
+            : "Ocurrió un error al cargar el panel."
         );
-      }
-
-      setOrdenes(resultado.data ?? []);
-    } catch (error) {
-      console.error("Error cargando el panel:", error);
-
-      setErrorOrdenes(
-        error instanceof Error
-          ? error.message
-          : "Ocurrió un error al cargar el panel."
-      );
-    } finally {
-      if (!redirigiendo) {
-        setLoadingOrders(false);
-        setLoadingUser(false);
+      } finally {
+        if (!redirigiendo) {
+          setLoadingOrders(false);
+          setLoadingUser(false);
+        }
       }
     }
-  }
 
-  void cargarPanel();
-}, [router]);
-
+    void cargarPanel();
+  }, [router]);
 
   async function cerrarSesion() {
     setLoggingOut(true);
@@ -408,14 +411,14 @@ useEffect(() => {
             </div>
 
             {(rol === "administrador" || rol === "operador") && (
-  <Link
-    href="/ordenes/nueva"
-    className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700"
-  >
-    <Plus size={18} />
-    Nueva orden
-  </Link>
-)}
+              <Link
+                href="/ordenes/nueva"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700"
+              >
+                <Plus size={18} />
+                Nueva orden
+              </Link>
+            )}
           </section>
 
           {/* ESTADÍSTICAS REALES */}

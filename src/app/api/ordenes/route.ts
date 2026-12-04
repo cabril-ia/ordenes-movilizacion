@@ -10,6 +10,12 @@ import { createClient } from "@/lib/supabase/server";
 const crearOrdenSchema = z
   .object({
     fecha: z.string().date("La fecha no es válida."),
+    tarjeta: z
+      .string()
+      .regex(
+        /^[A-Z]{2}-\d{2}-\d{2}$/,
+        "El formato de la tarjeta no es válido."
+      ),
     conductor_id: z.string().uuid("Selecciona un conductor válido."),
     vehiculo_id: z.string().uuid("Selecciona un vehículo válido."),
     hora_salida: z.string().regex(
@@ -118,6 +124,7 @@ export async function GET() {
         id,
         numero_orden,
         fecha,
+        tarjeta,
         unidad_administrativa,
         conductor_id,
         vehiculo_id,
@@ -210,6 +217,7 @@ export async function POST(request: Request) {
       "crear_orden",
       {
         p_fecha: datos.fecha,
+        p_tarjeta: datos.tarjeta,
         p_conductor_id: datos.conductor_id,
         p_vehiculo_id: datos.vehiculo_id,
         p_hora_salida: datos.hora_salida,

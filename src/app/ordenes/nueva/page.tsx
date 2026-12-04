@@ -39,6 +39,26 @@ type Ruta = {
 const UNIDAD_PREDETERMINADA =
   "DIRECCION DE TRANSPORTE Y OBRAS PUBLICAS ZONAL 7";
 
+function generarTarjeta(nombre: string, fecha: string): string {
+  if (!nombre || !fecha) return "";
+
+  const palabras = nombre.trim().split(/\s+/);
+
+  if (palabras.length < 2) return "";
+
+  const inicialNombre = palabras[0][0];
+  const inicialApellido =
+    palabras.length >= 4 ? palabras[2][0] : palabras[1][0];
+
+  const [, mes, dia] = fecha.split("-");
+
+  if (!mes || !dia) return "";
+
+  return (
+    `${inicialNombre}${inicialApellido}`.toUpperCase() + `-${mes}-${dia}`
+  );
+}
+
 export default function NuevaOrdenPage() {
   const router = useRouter();
   const [verificandoAcceso, setVerificandoAcceso] = useState(true);
@@ -104,6 +124,14 @@ export default function NuevaOrdenPage() {
   const rutaSeleccionada = rutas.find(
     (item) => item.id === rutaId
   );
+
+  const conductorSeleccionado = conductores.find(
+    (item) => item.id === conductorId
+  );
+
+  const tarjeta = conductorSeleccionado
+    ? generarTarjeta(conductorSeleccionado.nombre, fecha)
+    : "";
 
   const kilometrajeLlegadaCalculado =
     rutaSeleccionada && kilometrajeSalida !== ""
@@ -220,6 +248,7 @@ export default function NuevaOrdenPage() {
         },
         body: JSON.stringify({
           fecha,
+          tarjeta,
           conductor_id: conductorId,
           vehiculo_id: vehiculoId,
           hora_salida: horaSalida,
@@ -417,6 +446,24 @@ export default function NuevaOrdenPage() {
                       No hay vehículos activos registrados.
                     </p>
                   )}
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                    Tarjeta
+                  </label>
+
+                  <input
+                    type="text"
+                    value={tarjeta}
+                    readOnly
+                    placeholder="Se genera automáticamente"
+                    className="w-full rounded-xl border border-slate-300 bg-slate-100 px-4 py-3 text-sm font-semibold text-teal-800 outline-none"
+                  />
+
+                  <p className="mt-1 text-xs text-slate-500">
+                    Se genera según las iniciales del conductor y la fecha de la orden.
+                  </p>
                 </div>
               </div>
             </section>
