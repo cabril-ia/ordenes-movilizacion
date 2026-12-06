@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import { createClient } from "@/lib/supabase/client";
 import {
   ArrowLeft,
@@ -362,19 +363,14 @@ export default function ConductoresPage() {
 
   return (
     <main className="min-h-screen bg-slate-50 p-6 md:p-8">
-      <div className="mx-auto max-w-7xl space-y-7">
+            <div className="mx-auto max-w-7xl space-y-7">
+
+        <Breadcrumbs />
 
         {/* Encabezado */}
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <Link
-              href="/"
-              className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-teal-600"
-            >
-              <ArrowLeft size={16} />
-              Volver al panel
-            </Link>
-
+        
             <h1 className="text-2xl font-bold text-slate-800 md:text-3xl">
               Gestión de conductores
             </h1>

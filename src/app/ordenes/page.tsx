@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
+import Breadcrumbs from "@/components/Breadcrumbs";
 
 type EstadoOrden =
   | "borrador"
@@ -347,45 +348,49 @@ export default function OrdenesPage() {
   return (
     <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
-        {/* ENCABEZADO */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="mb-2 flex items-center gap-2 text-sm font-medium text-teal-700">
-              <ClipboardList size={17} />
-              Gestión de transporte
+        {/* MIGAS DE PAN Y ENCABEZADO */}
+        <div>
+          <Breadcrumbs />
+
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="mb-2 flex items-center gap-2 text-sm font-medium text-teal-700">
+                <ClipboardList size={17} />
+                Gestión de transporte
+              </div>
+
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                Órdenes de movilización
+              </h1>
+
+              <p className="mt-1 text-sm text-slate-500">
+                Consulta y administra las órdenes de movilización institucionales.
+              </p>
             </div>
 
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Órdenes de movilización
-            </h1>
-
-            <p className="mt-1 text-sm text-slate-500">
-              Consulta y administra las órdenes de movilización institucionales.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => void cargarOrdenes()}
-              disabled={cargando}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
-            >
-              <RefreshCw
-                size={16}
-                className={cargando ? "animate-spin" : ""}
-              />
-              Actualizar
-            </button>
-
-            {puedeCrear() && (
-              <Link
-                href="/ordenes/nueva"
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => void cargarOrdenes()}
+                disabled={cargando}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
               >
-                <Plus size={18} />
-                Nueva orden
-              </Link>
-            )}
+                <RefreshCw
+                  size={16}
+                  className={cargando ? "animate-spin" : ""}
+                />
+                Actualizar
+              </button>
+
+              {puedeCrear() && (
+                <Link
+                  href="/ordenes/nueva"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
+                >
+                  <Plus size={18} />
+                  Nueva orden
+                </Link>
+              )}
+            </div>
           </div>
         </div>
 
@@ -521,7 +526,7 @@ export default function OrdenesPage() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1150px] text-left text-sm">
+            <table className="w-full min-w-287.5 text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-5 py-4 font-semibold">N.º de orden</th>
@@ -599,7 +604,7 @@ export default function OrdenesPage() {
                             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-sm font-bold text-teal-800">
                               {obtenerIniciales(orden.nombre_conductor)}
                             </div>
-                            <div className="max-w-[190px]">
+                            <div className="max-w-47.5">
                               <p className="font-semibold text-slate-900">
                                 {orden.nombre_conductor}
                               </p>
@@ -644,7 +649,7 @@ export default function OrdenesPage() {
 
                         {/* DESTINO */}
                         <td className="px-5 py-4">
-                          <div className="flex max-w-[190px] items-start gap-2">
+                          <div className="flex max-w-47.5 items-start gap-2">
                             <MapPin
                               size={16}
                               className="mt-0.5 shrink-0 text-slate-400"
@@ -670,7 +675,7 @@ export default function OrdenesPage() {
                             orden.motivo_rechazo && (
                               <p
                                 title={orden.motivo_rechazo}
-                                className="mt-1 max-w-[150px] truncate text-xs text-red-600"
+                                className="mt-1 max-w-37.5 truncate text-xs text-red-600"
                               >
                                 {orden.motivo_rechazo}
                               </p>
@@ -680,7 +685,7 @@ export default function OrdenesPage() {
                             orden.motivo_anulacion && (
                               <p
                                 title={orden.motivo_anulacion}
-                                className="mt-1 max-w-[150px] truncate text-xs text-slate-500"
+                                className="mt-1 max-w-37.5 truncate text-xs text-slate-500"
                               >
                                 {orden.motivo_anulacion}
                               </p>

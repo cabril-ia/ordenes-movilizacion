@@ -95,6 +95,9 @@ export async function GET(request: Request) {
         fecha,
         tarjeta,
         unidad_administrativa,
+        funcionario_id,
+        nombre_funcionario,
+        cargo_funcionario,
         cedula_conductor,
         nombre_conductor,
         puesto_conductor,
@@ -151,7 +154,7 @@ export async function GET(request: Request) {
 
       const detalle = workbook.addWorksheet("Detalle de órdenes");
 
-      detalle.mergeCells("A1:V1");
+      detalle.mergeCells("A1:X1");
       detalle.getCell("A1").value = "MINISTERIO DE INFRAESTRUCTURA Y TECNOLOGÍA";
       detalle.getCell("A1").font = {
         bold: true,
@@ -165,7 +168,7 @@ export async function GET(request: Request) {
         fgColor: { argb: "FF0F766E" },
       };
 
-      detalle.mergeCells("A2:V2");
+      detalle.mergeCells("A2:X2");
       detalle.getCell("A2").value = "REPORTE DE ÓRDENES DE MOVILIZACIÓN";
       detalle.getCell("A2").font = {
         bold: true,
@@ -173,12 +176,12 @@ export async function GET(request: Request) {
       };
       detalle.getCell("A2").alignment = { horizontal: "center" };
 
-      detalle.mergeCells("A3:V3");
+      detalle.mergeCells("A3:X3");
       detalle.getCell("A3").value =
         `Período: ${fechaDesde} al ${fechaHasta}`;
       detalle.getCell("A3").alignment = { horizontal: "center" };
 
-      detalle.mergeCells("A4:V4");
+      detalle.mergeCells("A4:X4");
       detalle.getCell("A4").value =
         `Generado por: ${perfil.nombre} | Total de órdenes: ${ordenes.length}`;
       detalle.getCell("A4").alignment = { horizontal: "center" };
@@ -188,6 +191,8 @@ export async function GET(request: Request) {
         { header: "Fecha", key: "fecha", width: 14 },
         { header: "Tarjeta", key: "tarjeta", width: 16 },
         { header: "Unidad administrativa", key: "unidad_administrativa", width: 35 },
+        { header: "Nombre del solicitante", key: "nombre_funcionario", width: 30 },
+        { header: "Cargo del solicitante", key: "cargo_funcionario", width: 25 },
         { header: "Cédula conductor", key: "cedula_conductor", width: 18 },
         { header: "Conductor", key: "nombre_conductor", width: 30 },
         { header: "Puesto", key: "puesto_conductor", width: 22 },
@@ -241,6 +246,8 @@ export async function GET(request: Request) {
           orden.fecha,
           orden.tarjeta,
           orden.unidad_administrativa,
+          orden.nombre_funcionario,
+          orden.cargo_funcionario,
           orden.cedula_conductor,
           orden.nombre_conductor,
           orden.puesto_conductor,
@@ -271,7 +278,7 @@ export async function GET(request: Request) {
           };
         });
 
-        const celdaEstado = fila.getCell(18);
+        const celdaEstado = fila.getCell(20);
 
         const coloresEstado: Record<string, string> = {
           aprobada: "FFD1FAE5",
@@ -293,7 +300,7 @@ export async function GET(request: Request) {
 
       detalle.autoFilter = {
         from: "A5",
-        to: "V5",
+        to: "X5",
       };
 
       detalle.views = [{ state: "frozen", ySplit: 5 }];

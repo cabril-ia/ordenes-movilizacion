@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import { createClient } from "@/lib/supabase/client";
 import {
   ArrowLeft,
@@ -351,6 +352,7 @@ export default function VehiculosPage() {
   return (
     <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
+        <Breadcrumbs />
         {/* Encabezado */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -358,13 +360,6 @@ export default function VehiculosPage() {
               <CarFront size={17} />
               Administración
             </div>
-            <Link
-              href="/"
-              className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-teal-600"
-            >
-              <ArrowLeft size={16} />
-              Volver al panel
-            </Link>
 
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
               Vehículos
@@ -486,7 +481,7 @@ export default function VehiculosPage() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] text-left text-sm">
+            <table className="w-full min-w-212.5 text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-5 py-4 font-semibold">Vehículo</th>

@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import {
   ArrowLeft,
   ClipboardList,
@@ -47,6 +48,9 @@ type Orden = {
   puesto_conductor: string;
   placa_vehiculo: string;
   registro_vehiculo: string;
+  funcionario_id: string | null;
+  nombre_funcionario: string | null;
+  cargo_funcionario: string | null;
   hora_salida: string;
   hora_llegada: string | null;
   kilometraje_salida: number;
@@ -216,8 +220,13 @@ function FormatoOrdenImpresion({
 
           <tr>
             <td className="celda-label">REGISTRO No.</td>
-            <td colSpan={7} className="celda-centrada">
+            <td colSpan={2} className="celda-centrada">
               {orden.registro_vehiculo}
+            </td>
+            <td className="celda-label">NOMBRE DEL SOLICITANTE</td>
+            <td colSpan={4} className="celda-centrada">
+              {orden.nombre_funcionario || "—"}
+              {orden.cargo_funcionario ? ` - ${orden.cargo_funcionario}` : ""}
             </td>
           </tr>
 
@@ -594,13 +603,6 @@ function DetalleOrdenContenido() {
             {error || "No se encontró la orden solicitada."}
           </p>
 
-          <Link
-            href="/ordenes"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800"
-          >
-            <ArrowLeft size={17} />
-            Volver a órdenes
-          </Link>
         </div>
       </div>
     );
@@ -725,16 +727,12 @@ function DetalleOrdenContenido() {
 
       <div className="min-h-screen bg-slate-50 p-4 md:p-8 print:hidden">
         <div className="mx-auto max-w-6xl space-y-6">
+          <Breadcrumbs />
+
           {/* ENCABEZADO */}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <Link
-                href="/ordenes"
-                className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-teal-700"
-              >
-                <ArrowLeft size={17} />
-                Volver a órdenes
-              </Link>
+              
 
               <div className="flex items-center gap-3">
                 <span className="rounded-xl bg-teal-100 p-2 text-teal-700">
@@ -909,6 +907,41 @@ function DetalleOrdenContenido() {
                 <p className="mt-1 flex items-center gap-2 font-semibold text-slate-800">
                   <Building2 size={17} className="text-slate-400" />
                   {orden.unidad_administrativa}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* FUNCIONARIO SOLICITANTE */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
+            <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
+              <UserRound size={21} className="text-teal-700" />
+              <div>
+                <h2 className="font-semibold text-slate-900">
+                  Funcionario solicitante
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Datos registrados en la orden
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <p className="text-xs font-medium uppercase text-slate-400">
+                  Nombre del solicitante
+                </p>
+                <p className="mt-1 font-semibold text-slate-800">
+                  {orden.nombre_funcionario || "No registrado"}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-xs font-medium uppercase text-slate-400">
+                  Cargo del solicitante
+                </p>
+                <p className="mt-1 font-semibold text-slate-800">
+                  {orden.cargo_funcionario || "No registrado"}
                 </p>
               </div>
             </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import {
   FileSpreadsheet,
   Search,
@@ -239,16 +240,10 @@ export default function ReportesPage() {
   return (
     <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
+        <Breadcrumbs />
         {/* ENCABEZADO */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <Link
-              href="/"
-              className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-teal-700"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Volver al panel
-            </Link>
 
             <div className="flex items-center gap-3">
               <div className="rounded-xl bg-teal-100 p-3 text-teal-700">
@@ -438,7 +433,7 @@ export default function ReportesPage() {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[900px] text-left text-sm">
+                  <table className="w-full min-w-225 text-left text-sm">
                     <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                       <tr>
                         <th className="px-5 py-4 font-semibold">N.º orden</th>

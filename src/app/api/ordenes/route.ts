@@ -17,6 +17,9 @@ const crearOrdenSchema = z
         "El formato de la tarjeta no es válido."
       ),
     conductor_id: z.string().uuid("Selecciona un conductor válido."),
+    funcionario_id: z
+      .string()
+      .uuid("Selecciona un funcionario solicitante válido."),
     vehiculo_id: z.string().uuid("Selecciona un vehículo válido."),
     hora_salida: z.string().regex(
       /^([01]\d|2[0-3]):[0-5]\d$/,
@@ -126,6 +129,9 @@ export async function GET() {
         fecha,
         tarjeta,
         unidad_administrativa,
+        funcionario_id,
+        nombre_funcionario,
+        cargo_funcionario,
         conductor_id,
         vehiculo_id,
         cedula_conductor,
@@ -224,22 +230,29 @@ export async function POST(request: Request) {
         p_hora_llegada: datos.hora_llegada,
         p_kilometraje_salida: datos.kilometraje_salida,
         p_ruta_id: datos.ruta_id,
+        p_funcionario_id: datos.funcionario_id,
         p_observaciones: datos.observaciones ?? null,
         p_unidad_administrativa: datos.unidad_administrativa,
       }
     );
 
     if (rpcError) {
-      console.error("Error al crear orden:", rpcError);
+  console.error("Error al crear orden:", rpcError);
 
-      return NextResponse.json(
-        {
-          error:
-            "No se pudo crear la orden. Verifica los datos e inténtalo nuevamente.",
-        },
-        { status: 400 }
-      );
-    }
+  const mensajeError = rpcError.message || "";
+
+  const esErrorKilometraje =
+    mensajeError.toLowerCase().includes("kilometraje de salida");
+
+  return NextResponse.json(
+    {
+      error: esErrorKilometraje
+        ? mensajeError
+        : "No se pudo crear la orden. Verifica los datos e inténtalo nuevamente.",
+    },
+    { status: 400 }
+  );
+}
 
     return NextResponse.json(
       {

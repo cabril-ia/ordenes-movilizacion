@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -315,18 +316,11 @@ export default function UsuariosPage() {
   return (
     <main className="min-h-screen bg-slate-50 p-6 md:p-8">
       <div className="mx-auto max-w-7xl space-y-7">
+        <Breadcrumbs />
 
         {/* Encabezado */}
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <Link
-              href="/"
-              className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-teal-600"
-            >
-              <ArrowLeft size={16} />
-              Volver al panel
-            </Link>
-
             <h1 className="text-2xl font-bold text-slate-800 md:text-3xl">
               Gestión de usuarios
             </h1>

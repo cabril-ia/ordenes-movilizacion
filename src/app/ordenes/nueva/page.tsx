@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import { createClient } from "@/lib/supabase/client";
 import {
   ArrowLeft,
@@ -36,6 +37,14 @@ type Ruta = {
   activo: boolean;
 };
 
+type Funcionario = {
+  id: string;
+  cedula: string;
+  nombre: string;
+  cargo: string;
+  activo: boolean;
+};
+
 const UNIDAD_PREDETERMINADA =
   "DIRECCION DE TRANSPORTE Y OBRAS PUBLICAS ZONAL 7";
 
@@ -66,6 +75,7 @@ export default function NuevaOrdenPage() {
   const [conductores, setConductores] = useState<Conductor[]>([]);
   const [vehiculos, setVehiculos] = useState<Vehiculo[]>([]);
   const [rutas, setRutas] = useState<Ruta[]>([]);
+  const [funcionarios, setFuncionarios] = useState<Funcionario[]>([]);
   const [cargandoCatalogos, setCargandoCatalogos] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
@@ -74,12 +84,20 @@ export default function NuevaOrdenPage() {
   const [unidadAdministrativa, setUnidadAdministrativa] =
     useState(UNIDAD_PREDETERMINADA);
   const [conductorId, setConductorId] = useState("");
+  const [funcionarioId, setFuncionarioId] = useState("");
   const [vehiculoId, setVehiculoId] = useState("");
   const [horaSalida, setHoraSalida] = useState("");
   const [horaLlegada, setHoraLlegada] = useState("");
   const [kilometrajeSalida, setKilometrajeSalida] = useState("");
+  const [kilometrajeMinimo, setKilometrajeMinimo] = useState<number | null>(
+    null
+  );
+  const [consultandoKilometraje, setConsultandoKilometraje] = useState(false);
+  const [kilometrajeConsultado, setKilometrajeConsultado] = useState(false);
   const [rutaId, setRutaId] = useState("");
   const [observaciones, setObservaciones] = useState("");
+
+  const vehiculoIdActual = useRef("");
 
   useEffect(() => {
     async function verificarAcceso() {
@@ -161,10 +179,12 @@ export default function NuevaOrdenPage() {
           respuestaConductores,
           respuestaVehiculos,
           respuestaRutas,
+          respuestaFuncionarios,
         ] = await Promise.all([
           fetch("/api/conductores", { cache: "no-store" }),
           fetch("/api/vehiculos", { cache: "no-store" }),
           fetch("/api/rutas", { cache: "no-store" }),
+          fetch("/api/funcionarios", { cache: "no-store" }),
         ]);
 
         if (!respuestaConductores.ok) {
@@ -179,15 +199,25 @@ export default function NuevaOrdenPage() {
           throw new Error("No se pudieron cargar las rutas.");
         }
 
+        if (!respuestaFuncionarios.ok) {
+          throw new Error(
+            "No se pudieron cargar los funcionarios solicitantes."
+          );
+        }
+
         const datosConductores = await respuestaConductores.json();
         const datosVehiculos = await respuestaVehiculos.json();
         const datosRutas = await respuestaRutas.json();
+        const datosFuncionarios = await respuestaFuncionarios.json();
 
         const listaConductores: Conductor[] =
           datosConductores.conductores ?? [];
 
         const listaVehiculos: Vehiculo[] =
           Array.isArray(datosVehiculos) ? datosVehiculos : [];
+
+        const listaFuncionarios: Funcionario[] =
+          datosFuncionarios.funcionarios ?? [];
 
         const conductoresActivos = listaConductores.filter(
           (conductor) => conductor.activo
@@ -197,9 +227,14 @@ export default function NuevaOrdenPage() {
           (vehiculo) => vehiculo.activo
         );
 
+        const funcionariosActivos = listaFuncionarios.filter(
+          (funcionario) => funcionario.activo
+        );
+
         setConductores(conductoresActivos);
         setVehiculos(vehiculosActivos);
         setRutas(datosRutas.rutas ?? []);
+        setFuncionarios(funcionariosActivos);
       } catch (err) {
         setError(
           err instanceof Error
@@ -214,12 +249,69 @@ export default function NuevaOrdenPage() {
     cargarCatalogos();
   }, [verificandoAcceso]);
 
+  async function manejarCambioVehiculo(nuevoVehiculoId: string) {
+    vehiculoIdActual.current = nuevoVehiculoId;
+    setVehiculoId(nuevoVehiculoId);
+    setKilometrajeSalida("");
+    setKilometrajeMinimo(null);
+    setError("");
+    setKilometrajeConsultado(false);
+
+    if (!nuevoVehiculoId) {
+      setConsultandoKilometraje(false);
+      return;
+    }
+
+    try {
+      setConsultandoKilometraje(true);
+
+      const respuesta = await fetch(
+        `/api/vehiculos/${nuevoVehiculoId}/ultimo-kilometraje`,
+        { cache: "no-store" }
+      );
+
+      const resultado = await respuesta.json();
+
+      if (nuevoVehiculoId !== vehiculoIdActual.current) {
+        return;
+      }
+
+      if (!respuesta.ok) {
+        throw new Error(
+          resultado.error ?? "No se pudo consultar el kilometraje."
+        );
+      }
+
+      setKilometrajeConsultado(true);
+
+      if (resultado.kilometraje !== null) {
+        const ultimoKilometraje = Number(resultado.kilometraje);
+
+        setKilometrajeMinimo(ultimoKilometraje);
+        setKilometrajeSalida(String(ultimoKilometraje));
+      }
+    } catch (err) {
+      if (nuevoVehiculoId === vehiculoIdActual.current) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo consultar el kilometraje del vehículo."
+        );
+      }
+    } finally {
+      if (nuevoVehiculoId === vehiculoIdActual.current) {
+        setConsultandoKilometraje(false);
+      }
+    }
+  }
+
   async function manejarEnvio(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (
       !fecha ||
       !conductorId ||
+      !funcionarioId ||
       !vehiculoId ||
       !horaSalida ||
       !horaLlegada ||
@@ -237,6 +329,28 @@ export default function NuevaOrdenPage() {
       return;
     }
 
+    if (consultandoKilometraje) {
+      setError("Espera a que termine la consulta del kilometraje.");
+      return;
+    }
+
+    if (vehiculoId && !kilometrajeConsultado) {
+      setError(
+        "No se pudo verificar el último kilometraje del vehículo. Vuelve a seleccionarlo e inténtalo nuevamente."
+      );
+      return;
+    }
+
+    if (
+      kilometrajeMinimo !== null &&
+      kilometraje < kilometrajeMinimo
+    ) {
+      setError(
+        `El kilometraje de salida no puede ser menor a ${kilometrajeMinimo.toFixed(2)} km.`
+      );
+      return;
+    }
+
     try {
       setGuardando(true);
       setError("");
@@ -250,6 +364,7 @@ export default function NuevaOrdenPage() {
           fecha,
           tarjeta,
           conductor_id: conductorId,
+          funcionario_id: funcionarioId,
           vehiculo_id: vehiculoId,
           hora_salida: horaSalida,
           hora_llegada: horaLlegada,
@@ -297,6 +412,7 @@ export default function NuevaOrdenPage() {
   return (
     <div className="min-h-screen bg-slate-50 p-4 md:p-8">
       <div className="mx-auto max-w-5xl space-y-6">
+        <Breadcrumbs />
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -334,11 +450,10 @@ export default function NuevaOrdenPage() {
         {cargandoCatalogos ? (
           <div className="flex items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-12 text-slate-500">
             <Loader2 className="animate-spin" size={22} />
-            Cargando conductores y vehículos...
+            Cargando conductores, vehículos y funcionarios...
           </div>
         ) : (
           <form onSubmit={manejarEnvio} className="space-y-6">
-
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
               <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
                 <CalendarDays className="text-teal-700" size={21} />
@@ -400,6 +515,33 @@ export default function NuevaOrdenPage() {
               <div className="grid gap-5 md:grid-cols-2">
                 <div>
                   <label className="mb-2 block text-sm font-medium text-slate-700">
+                    Funcionario solicitante *
+                  </label>
+
+                  <select
+                    value={funcionarioId}
+                    onChange={(e) => setFuncionarioId(e.target.value)}
+                    required
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                  >
+                    <option value="">Selecciona un funcionario</option>
+
+                    {funcionarios.map((funcionario) => (
+                      <option key={funcionario.id} value={funcionario.id}>
+                        {funcionario.nombre} — {funcionario.cargo}
+                      </option>
+                    ))}
+                  </select>
+
+                  {funcionarios.length === 0 && (
+                    <p className="mt-2 text-xs text-amber-700">
+                      No hay funcionarios activos registrados.
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-slate-700">
                     Conductor *
                   </label>
                   <select
@@ -429,7 +571,7 @@ export default function NuevaOrdenPage() {
                   </label>
                   <select
                     value={vehiculoId}
-                    onChange={(e) => setVehiculoId(e.target.value)}
+                    onChange={(e) => manejarCambioVehiculo(e.target.value)}
                     required
                     className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
                   >
@@ -514,16 +656,30 @@ export default function NuevaOrdenPage() {
                   </label>
                   <input
                     type="number"
-                    min="0"
+                    min={kilometrajeMinimo ?? 0}
                     step="0.01"
                     value={kilometrajeSalida}
-                    onChange={(e) =>
-                      setKilometrajeSalida(e.target.value)
-                    }
+                    onChange={(e) => {
+                      setKilometrajeSalida(e.target.value);
+                      setError("");
+                    }}
                     required
                     placeholder="Ej. 125430"
                     className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
                   />
+
+                  {consultandoKilometraje && (
+                    <p className="mt-2 text-xs text-teal-700">
+                      Consultando último kilometraje...
+                    </p>
+                  )}
+
+                  {kilometrajeMinimo !== null && (
+                    <p className="mt-2 text-xs text-teal-700">
+                      El kilometraje de salida no puede ser menor a{" "}
+                      <strong>{kilometrajeMinimo.toFixed(2)} km</strong>.
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -603,9 +759,12 @@ export default function NuevaOrdenPage() {
                 type="submit"
                 disabled={
                   guardando ||
+                  consultandoKilometraje ||
+                  (!!vehiculoId && !kilometrajeConsultado) ||
                   cargandoCatalogos ||
                   conductores.length === 0 ||
-                  vehiculos.length === 0
+                  vehiculos.length === 0 ||
+                  funcionarios.length === 0
                 }
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
               >

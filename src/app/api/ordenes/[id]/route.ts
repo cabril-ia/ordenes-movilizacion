@@ -20,6 +20,7 @@ const editarOrdenSchema = z.object({
     "El formato de la tarjeta no es válido."
   ),
   conductor_id: z.string().uuid("Selecciona un conductor válido."),
+  funcionario_id: z.string().uuid("Selecciona un funcionario solicitante válido."),
   vehiculo_id: z.string().uuid("Selecciona un vehículo válido."),
   hora_salida: horaSchema,
   hora_llegada: horaSchema.nullable().optional(),
@@ -274,6 +275,7 @@ export async function PATCH(
         p_fecha: datos.fecha,
         p_tarjeta: datos.tarjeta,
         p_conductor_id: datos.conductor_id,
+        p_funcionario_id: datos.funcionario_id,
         p_vehiculo_id: datos.vehiculo_id,
         p_hora_salida: datos.hora_salida,
         p_hora_llegada: datos.hora_llegada ?? null,

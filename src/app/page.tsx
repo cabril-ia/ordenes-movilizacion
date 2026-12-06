@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import {
   LayoutDashboard,
   FileText,
   Users,
+  UserRound,
   CarFront,
   Map,
   UserCog,
@@ -21,6 +22,7 @@ import {
   ClipboardList,
   FileSpreadsheet,
   RefreshCw,
+  ChartColumn,
 } from "lucide-react";
 
 type Rol = "administrador" | "operador";
@@ -56,6 +58,11 @@ const menuAdministrador = [
     href: "/conductores",
   },
   {
+    label: "Funcionarios",
+    icon: UserRound,
+    href: "/funcionarios",
+  },
+  {
     label: "Vehículos",
     icon: CarFront,
     href: "/vehiculos",
@@ -74,6 +81,11 @@ const menuAdministrador = [
     label: "Reportes",
     icon: FileSpreadsheet,
     href: "/reportes",
+  },
+  {
+    label: "Dashboard",
+    icon: ChartColumn,
+    href: "/dashboard",
   },
 ];
 
@@ -127,6 +139,7 @@ function formatearFecha(fecha: string) {
 
 export default function Home() {
   const router = useRouter();
+  const pathname = usePathname();
 
   const [nombre, setNombre] = useState("Usuario");
   const [rol, setRol] = useState<Rol | null>(null);
@@ -228,10 +241,30 @@ export default function Home() {
     router.refresh();
   }
 
-  const menuItems =
-    rol === "administrador"
-      ? [...menuBase, ...menuAdministrador]
-      : menuBase;
+  const menuSecciones = [
+    {
+      titulo: "General",
+      items: menuBase,
+    },
+    {
+      titulo: "Administración",
+      items:
+        rol === "administrador"
+          ? menuAdministrador.slice(0, 5)
+          : [],
+    },
+    {
+      titulo: "Análisis",
+      items:
+        rol === "administrador"
+          ? menuAdministrador.slice(5)
+          : [],
+    },
+  ].filter((seccion) => seccion.items.length > 0);
+
+  const menuItems = menuSecciones.flatMap(
+    (seccion) => seccion.items
+  );
 
   const estadisticas = [
     {
@@ -296,31 +329,42 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="px-5 py-7">
-          <p className="mb-4 text-[10px] font-bold uppercase tracking-[2px] text-slate-400">
-            Menú principal
-          </p>
+        <div className="flex-1 overflow-y-auto px-3 py-6">
+          <nav className="space-y-7">
+            {menuSecciones.map((seccion) => (
+              <div key={seccion.titulo}>
+                <p className="mb-3 px-4 text-[10px] font-bold uppercase tracking-[2px] text-slate-400">
+                  {seccion.titulo}
+                </p>
 
-          <nav className="space-y-2">
-            {menuItems.map((item) => {
-              const Icon = item.icon;
-              const activo = item.href === "/";
+                <div className="space-y-1">
+                  {seccion.items.map((item) => {
+                    const Icon = item.icon;
 
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center gap-3 rounded-lg px-4 py-3 text-sm transition ${
-                    activo
-                      ? "bg-teal-600 text-white"
-                      : "text-slate-300 hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  <Icon size={19} />
-                  {item.label}
-                </Link>
-              );
-            })}
+                    const activo =
+                      item.href === "/"
+                        ? pathname === "/"
+                        : pathname === item.href ||
+                          pathname.startsWith(`${item.href}/`);
+
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={`flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition ${
+                          activo
+                            ? "bg-teal-600 text-white shadow-sm"
+                            : "text-slate-300 hover:bg-white/10 hover:text-white"
+                        }`}
+                      >
+                        <Icon size={19} />
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </nav>
         </div>
 
@@ -373,25 +417,41 @@ export default function Home() {
         </header>
 
         {/* NAVEGACIÓN MÓVIL */}
-        <nav className="flex gap-2 overflow-x-auto border-b border-slate-200 bg-white px-5 py-3 lg:hidden">
-          {menuItems.map((item) => {
-            const Icon = item.icon;
+        <nav className="space-y-4 border-b border-slate-200 bg-white px-5 py-4 lg:hidden">
+          {menuSecciones.map((seccion) => (
+            <div key={seccion.titulo}>
+              <p className="mb-2 text-[10px] font-bold uppercase tracking-[2px] text-slate-400">
+                {seccion.titulo}
+              </p>
 
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium ${
-                  item.href === "/"
-                    ? "bg-teal-50 text-teal-700"
-                    : "text-slate-600 hover:bg-slate-100"
-                }`}
-              >
-                <Icon size={16} />
-                {item.label}
-              </Link>
-            );
-          })}
+              <div className="flex flex-wrap gap-2">
+                {seccion.items.map((item) => {
+                  const Icon = item.icon;
+
+                  const activo =
+                    item.href === "/"
+                      ? pathname === "/"
+                      : pathname === item.href ||
+                        pathname.startsWith(`${item.href}/`);
+
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
+                        activo
+                          ? "bg-teal-600 text-white"
+                          : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      <Icon size={16} />
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
         {/* PANEL */}

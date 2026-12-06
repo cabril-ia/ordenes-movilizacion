@@ -1,8 +1,15 @@
 "use client";
 
-import { Suspense, useEffect, useState, type FormEvent } from "react";
+import {
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import {
   ArrowLeft,
   ClipboardList,
@@ -36,6 +43,14 @@ type Ruta = {
   activo: boolean;
 };
 
+type Funcionario = {
+  id: string;
+  cedula: string;
+  nombre: string;
+  cargo: string;
+  activo: boolean;
+};
+
 type Orden = {
   id: string;
   numero_orden: number;
@@ -49,6 +64,9 @@ type Orden = {
   puesto_conductor: string;
   placa_vehiculo: string;
   registro_vehiculo: string;
+  funcionario_id: string | null;
+  nombre_funcionario: string | null;
+  cargo_funcionario: string | null;
   hora_salida: string;
   hora_llegada: string | null;
   kilometraje_salida: number;
@@ -93,6 +111,7 @@ function EditarOrdenContenido() {
   const [conductores, setConductores] = useState<Conductor[]>([]);
   const [vehiculos, setVehiculos] = useState<Vehiculo[]>([]);
   const [rutas, setRutas] = useState<Ruta[]>([]);
+  const [funcionarios, setFuncionarios] = useState<Funcionario[]>([]);
 
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
@@ -101,6 +120,7 @@ function EditarOrdenContenido() {
 
   const [fecha, setFecha] = useState("");
   const [unidadAdministrativa, setUnidadAdministrativa] = useState("");
+  const [funcionarioId, setFuncionarioId] = useState("");
   const [conductorId, setConductorId] = useState("");
   const [vehiculoId, setVehiculoId] = useState("");
   const [rutaId, setRutaId] = useState("");
@@ -108,6 +128,12 @@ function EditarOrdenContenido() {
   const [horaLlegada, setHoraLlegada] = useState("");
   const [kilometrajeSalida, setKilometrajeSalida] = useState("");
   const [observaciones, setObservaciones] = useState("");
+
+  const [kilometrajeMinimo, setKilometrajeMinimo] = useState<number | null>(null);
+  const [consultandoKilometraje, setConsultandoKilometraje] = useState(false);
+  const [kilometrajeConsultado, setKilometrajeConsultado] = useState(false);
+
+  const vehiculoIdActual = useRef("");
 
   const rutaSeleccionada = rutas.find(
     (item) => item.id === rutaId
@@ -125,6 +151,68 @@ function EditarOrdenContenido() {
     rutaSeleccionada && kilometrajeSalida !== ""
       ? Number(kilometrajeSalida) + Number(rutaSeleccionada.kilometros)
       : null;
+
+  async function manejarCambioVehiculo(
+    nuevoVehiculoId: string,
+    ordenIdConsulta?: string
+  ) {
+    vehiculoIdActual.current = nuevoVehiculoId;
+    setVehiculoId(nuevoVehiculoId);
+    setKilometrajeSalida("");
+    setKilometrajeMinimo(null);
+    setKilometrajeConsultado(false);
+    setError("");
+
+    if (!nuevoVehiculoId) {
+      setConsultandoKilometraje(false);
+      return;
+    }
+
+    try {
+      setConsultandoKilometraje(true);
+
+      const url = ordenIdConsulta
+        ? `/api/vehiculos/${nuevoVehiculoId}/ultimo-kilometraje?orden_id=${ordenIdConsulta}`
+        : `/api/vehiculos/${nuevoVehiculoId}/ultimo-kilometraje`;
+
+      const respuesta = await fetch(url, {
+        cache: "no-store",
+      });
+
+      const resultado = await respuesta.json();
+
+      if (nuevoVehiculoId !== vehiculoIdActual.current) {
+        return;
+      }
+
+      if (!respuesta.ok) {
+        throw new Error(
+          resultado.error ?? "No se pudo consultar el kilometraje."
+        );
+      }
+
+      setKilometrajeConsultado(true);
+
+      if (resultado.kilometraje !== null) {
+        const ultimoKilometraje = Number(resultado.kilometraje);
+
+        setKilometrajeMinimo(ultimoKilometraje);
+        setKilometrajeSalida(String(ultimoKilometraje));
+      }
+    } catch (err) {
+      if (nuevoVehiculoId === vehiculoIdActual.current) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo consultar el kilometraje del vehículo."
+        );
+      }
+    } finally {
+      if (nuevoVehiculoId === vehiculoIdActual.current) {
+        setConsultandoKilometraje(false);
+      }
+    }
+  }
 
   useEffect(() => {
     async function cargarDatos() {
@@ -170,11 +258,13 @@ function EditarOrdenContenido() {
           respuestaOrdenes,
           respuestaConductores,
           respuestaVehiculos,
+          respuestaFuncionarios,
           respuestaRutas,
         ] = await Promise.all([
           fetch("/api/ordenes", { cache: "no-store" }),
           fetch("/api/conductores", { cache: "no-store" }),
           fetch("/api/vehiculos", { cache: "no-store" }),
+          fetch("/api/funcionarios", { cache: "no-store" }),
           supabase
             .from("rutas")
             .select("id, nombre, kilometros, activo")
@@ -193,6 +283,10 @@ function EditarOrdenContenido() {
           throw new Error("No se pudieron cargar los vehículos.");
         }
 
+        if (!respuestaFuncionarios.ok) {
+          throw new Error("No se pudieron cargar los funcionarios.");
+        }
+
         if (respuestaRutas.error) {
           throw new Error("No se pudieron cargar las rutas.");
         }
@@ -200,6 +294,7 @@ function EditarOrdenContenido() {
         const datosOrdenes = await respuestaOrdenes.json();
         const datosConductores = await respuestaConductores.json();
         const datosVehiculos = await respuestaVehiculos.json();
+        const datosFuncionarios = await respuestaFuncionarios.json();
         const datosRutas: Ruta[] = respuestaRutas.data ?? [];
 
         const ordenEncontrada: Orden | undefined =
@@ -250,25 +345,37 @@ function EditarOrdenContenido() {
         const listaVehiculos: Vehiculo[] =
           Array.isArray(datosVehiculos) ? datosVehiculos : [];
 
+        const listaFuncionarios: Funcionario[] =
+          datosFuncionarios.funcionarios ?? [];
+
         setConductores(listaConductores);
         setVehiculos(listaVehiculos);
+        setFuncionarios(listaFuncionarios);
         setRutas(datosRutas);
 
         setFecha(ordenEncontrada.fecha);
         setUnidadAdministrativa(
           ordenEncontrada.unidad_administrativa
         );
+        setFuncionarioId(ordenEncontrada.funcionario_id ?? "");
         setConductorId(ordenEncontrada.conductor_id);
-        setVehiculoId(ordenEncontrada.vehiculo_id);
+
         setHoraSalida(
           ordenEncontrada.hora_salida?.slice(0, 5) ?? ""
         );
         setHoraLlegada(
           ordenEncontrada.hora_llegada?.slice(0, 5) ?? ""
         );
+
+        await manejarCambioVehiculo(
+          ordenEncontrada.vehiculo_id,
+          ordenEncontrada.id
+        );
+
         setKilometrajeSalida(
           String(ordenEncontrada.kilometraje_salida)
         );
+
         setRutaId(ordenEncontrada.ruta_id ?? "");
         setObservaciones(ordenEncontrada.observaciones ?? "");
       } catch (err) {
@@ -289,6 +396,7 @@ function EditarOrdenContenido() {
     event.preventDefault();
 
     if (
+      !funcionarioId ||
       !fecha ||
       !conductorId ||
       !vehiculoId ||
@@ -307,6 +415,28 @@ function EditarOrdenContenido() {
       return;
     }
 
+    if (consultandoKilometraje) {
+      setError("Espera a que termine la consulta del kilometraje.");
+      return;
+    }
+
+    if (vehiculoId && !kilometrajeConsultado) {
+      setError(
+        "No se pudo verificar el último kilometraje del vehículo. Vuelve a seleccionarlo e inténtalo nuevamente."
+      );
+      return;
+    }
+
+    if (
+      kilometrajeMinimo !== null &&
+      kmSalida < kilometrajeMinimo
+    ) {
+      setError(
+        `El kilometraje de salida no puede ser menor a ${kilometrajeMinimo.toFixed(2)} km.`
+      );
+      return;
+    }
+
     try {
       setGuardando(true);
       setError("");
@@ -320,6 +450,7 @@ function EditarOrdenContenido() {
           accion: "editar",
           fecha,
           tarjeta,
+          funcionario_id: funcionarioId,
           conductor_id: conductorId,
           vehiculo_id: vehiculoId,
           hora_salida: horaSalida,
@@ -351,6 +482,10 @@ function EditarOrdenContenido() {
       setGuardando(false);
     }
   }
+
+  const funcionarioActual = funcionarios.find(
+    (item) => item.id === funcionarioId
+  );
 
   const conductorActual = conductores.find(
     (item) => item.id === conductorId
@@ -396,16 +531,11 @@ function EditarOrdenContenido() {
   return (
     <div className="min-h-screen bg-slate-50 p-4 md:p-8">
       <div className="mx-auto max-w-5xl space-y-6">
+        <Breadcrumbs />
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <Link
-              href="/ordenes"
-              className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-teal-700"
-            >
-              <ArrowLeft size={17} />
-              Volver a órdenes
-            </Link>
+            
 
             <h1 className="flex items-center gap-3 text-2xl font-bold text-slate-800">
               <span className="rounded-xl bg-teal-100 p-2 text-teal-700">
@@ -446,7 +576,6 @@ function EditarOrdenContenido() {
         )}
 
         <form onSubmit={manejarEnvio} className="space-y-6">
-
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
             <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
               <CalendarDays className="text-teal-700" size={21} />
@@ -506,6 +635,35 @@ function EditarOrdenContenido() {
             </div>
 
             <div className="grid gap-5 md:grid-cols-2">
+              <div className="md:col-span-2">
+                <label className="mb-2 block text-sm font-medium text-slate-700">
+                  Funcionario solicitante *
+                </label>
+
+                <select
+                  value={funcionarioId}
+                  onChange={(e) => setFuncionarioId(e.target.value)}
+                  required
+                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                >
+                  <option value="">Selecciona un funcionario</option>
+
+                  {funcionarioActual && !funcionarioActual.activo && (
+                    <option value={funcionarioActual.id}>
+                      {funcionarioActual.nombre} — {funcionarioActual.cargo} — Inactivo
+                    </option>
+                  )}
+
+                  {funcionarios
+                    .filter((item) => item.activo)
+                    .map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.nombre} — {item.cargo}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
               <div>
                 <label className="mb-2 block text-sm font-medium text-slate-700">
                   Conductor *
@@ -541,7 +699,9 @@ function EditarOrdenContenido() {
                 </label>
                 <select
                   value={vehiculoId}
-                  onChange={(e) => setVehiculoId(e.target.value)}
+                  onChange={(e) =>
+                    manejarCambioVehiculo(e.target.value, ordenId)
+                  }
                   required
                   className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
                 >
@@ -583,9 +743,11 @@ function EditarOrdenContenido() {
               </div>
             </div>
 
-            {(conductores.length === 0 || vehiculos.length === 0) && (
+            {(conductores.filter((item) => item.activo).length === 0 ||
+              vehiculos.filter((item) => item.activo).length === 0 ||
+              funcionarios.filter((item) => item.activo).length === 0) && (
               <p className="mt-4 text-xs text-amber-700">
-                Comprueba que existan conductores y vehículos activos para poder guardar los cambios.
+                Comprueba que existan funcionarios, conductores y vehículos activos para poder guardar los cambios.
               </p>
             )}
           </section>
@@ -635,15 +797,29 @@ function EditarOrdenContenido() {
                 </label>
                 <input
                   type="number"
-                  min="0"
+                  min={kilometrajeMinimo ?? 0}
                   step="0.01"
                   value={kilometrajeSalida}
-                  onChange={(e) =>
-                    setKilometrajeSalida(e.target.value)
-                  }
+                  onChange={(e) => {
+                    setKilometrajeSalida(e.target.value);
+                    setError("");
+                  }}
                   required
                   className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
                 />
+
+                {consultandoKilometraje && (
+                  <p className="mt-2 text-xs text-teal-700">
+                    Consultando último kilometraje del vehículo...
+                  </p>
+                )}
+
+                {kilometrajeMinimo !== null && (
+                  <p className="mt-2 text-xs text-slate-500">
+                    El kilometraje de salida no puede ser menor a{" "}
+                    {kilometrajeMinimo.toFixed(2)} km.
+                  </p>
+                )}
               </div>
 
               <div>
@@ -723,7 +899,11 @@ function EditarOrdenContenido() {
 
             <button
               type="submit"
-              disabled={guardando}
+              disabled={
+                guardando ||
+                consultandoKilometraje ||
+                (!!vehiculoId && !kilometrajeConsultado)
+              }
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {guardando ? (

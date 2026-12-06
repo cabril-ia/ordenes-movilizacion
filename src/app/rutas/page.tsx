@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -192,15 +193,9 @@ export default function RutasPage() {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl space-y-6">
+        <Breadcrumbs />
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <Link
-              href="/dashboard"
-              className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-teal-700"
-            >
-              <ArrowLeft size={16} />
-              Volver al panel
-            </Link>
 
             <div className="flex items-center gap-3">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
@@ -352,7 +347,7 @@ export default function RutasPage() {
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[700px] text-left">
+                <table className="w-full min-w-175 text-left">
                   <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                     <tr>
                       <th className="px-6 py-4 font-semibold">Ruta / destino</th>
