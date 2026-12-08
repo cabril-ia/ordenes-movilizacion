@@ -6,7 +6,6 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
-  ArrowLeft,
   UserPlus,
   Mail,
   UserRound,
@@ -165,236 +164,235 @@ export default function NuevoUsuarioPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 p-6 md:p-8">
-      <div className="mx-auto max-w-3xl space-y-7">
+    <main className="min-h-screen bg-slate-50 p-4 md:p-6">
+      <div className="mx-auto max-w-4xl space-y-4">
         <Breadcrumbs />
 
-        {/* Encabezado */}
-        <div>
-          
-
-          <h1 className="text-2xl font-bold text-slate-800 md:text-3xl">
-            Registrar nuevo usuario
-          </h1>
-
-          <p className="mt-1 text-sm text-slate-500">
-            Crea una cuenta y configura sus permisos de acceso.
-          </p>
+        {/* Encabezado compacto */}
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-xl font-bold text-slate-800 md:text-2xl">
+              Registrar nuevo usuario
+            </h1>
+            <p className="text-xs text-slate-500">
+              Crea una cuenta y configura sus permisos de acceso.
+            </p>
+          </div>
         </div>
 
-        {/* Formulario */}
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center gap-3 border-b border-slate-100 p-6">
-            <div className="rounded-xl bg-teal-50 p-3 text-teal-600">
-              <UserPlus size={23} />
+        {/* Formulario compacto */}
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center gap-2.5 border-b border-slate-100 px-5 py-3.5">
+            <div className="rounded-lg bg-teal-50 p-2 text-teal-600">
+              <UserPlus size={18} />
             </div>
 
             <div>
-              <h2 className="font-semibold text-slate-800">
+              <h2 className="text-sm font-semibold text-slate-800">
                 Información de la cuenta
               </h2>
-              <p className="text-sm text-slate-500">
+              <p className="text-xs text-slate-500">
                 Completa los datos del nuevo usuario.
               </p>
             </div>
           </div>
 
-          <form onSubmit={crearUsuario} className="space-y-6 p-6">
-
-            {/* Nombre */}
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-700">
-                Nombre completo
-              </label>
-
-              <div className="relative">
-                <UserRound
-                  size={18}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-
-                <input
-                  type="text"
-                  value={nombre}
-                  onChange={(e) => setNombre(e.target.value)}
-                  placeholder="Ej. Juan Pérez"
-                  maxLength={100}
-                  required
-                  disabled={cargando}
-                  className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
-                />
-              </div>
-            </div>
-
-            {/* Correo */}
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-700">
-                Correo electrónico
-              </label>
-
-              <div className="relative">
-                <Mail
-                  size={18}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="usuario@institucion.gob.ec"
-                  maxLength={254}
-                  required
-                  disabled={cargando}
-                  className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
-                />
-              </div>
-            </div>
-
-            {/* Contraseña temporal */}
-            <div className="space-y-4 rounded-xl border border-slate-200 p-5">
+          <form onSubmit={crearUsuario} className="space-y-4 p-5">
+            {/* Nombre y Correo en 2 columnas */}
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <h3 className="flex items-center gap-2 font-semibold text-slate-800">
-                  <LockKeyhole size={18} className="text-teal-600" />
-                  Contraseña temporal
-                </h3>
-                <p className="mt-1 text-xs text-slate-500">
-                  Define la contraseña inicial que utilizará el usuario.
-                </p>
-              </div>
-
-              <div>
-                <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  Contraseña
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Nombre completo
                 </label>
 
                 <div className="relative">
+                  <UserRound
+                    size={16}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+
+                  <input
+                    type="text"
+                    value={nombre}
+                    onChange={(e) => setNombre(e.target.value)}
+                    placeholder="Ej. Juan Pérez"
+                    maxLength={100}
+                    required
+                    disabled={cargando}
+                    className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Correo electrónico
+                </label>
+
+                <div className="relative">
+                  <Mail
+                    size={16}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="usuario@institucion.gob.ec"
+                    maxLength={254}
+                    required
+                    disabled={cargando}
+                    className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Contraseña temporal en 2 columnas */}
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+                  <LockKeyhole size={15} className="text-teal-600" />
+                  Contraseña temporal
+                </h3>
+                <span className="text-[11px] text-slate-500">
+                  Entre 8 y 72 caracteres
+                </span>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Contraseña
+                  </label>
+
+                  <div className="relative">
+                    <input
+                      type={mostrarPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Mínimo 8 caracteres"
+                      minLength={8}
+                      maxLength={72}
+                      autoComplete="new-password"
+                      required
+                      disabled={cargando}
+                      className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-10 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => setMostrarPassword(!mostrarPassword)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                      aria-label={
+                        mostrarPassword
+                          ? "Ocultar contraseña"
+                          : "Mostrar contraseña"
+                      }
+                    >
+                      {mostrarPassword ? (
+                        <EyeOff size={16} />
+                      ) : (
+                        <Eye size={16} />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Confirmar contraseña
+                  </label>
+
                   <input
                     type={mostrarPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Mínimo 8 caracteres"
+                    value={confirmarPassword}
+                    onChange={(e) => setConfirmarPassword(e.target.value)}
+                    placeholder="Repite la contraseña"
                     minLength={8}
                     maxLength={72}
                     autoComplete="new-password"
                     required
                     disabled={cargando}
-                    className="w-full rounded-xl border border-slate-200 py-3 pl-4 pr-12 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Rol y Permisos */}
+            <div className="grid gap-3 sm:grid-cols-12 sm:items-center">
+              <div className="sm:col-span-5">
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Rol del usuario
+                </label>
+
+                <div className="relative">
+                  <ShieldCheck
+                    size={16}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
                   />
 
-                  <button
-                    type="button"
-                    onClick={() => setMostrarPassword(!mostrarPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
-                    aria-label={
-                      mostrarPassword
-                        ? "Ocultar contraseña"
-                        : "Mostrar contraseña"
-                    }
+                  <select
+                    value={rol}
+                    onChange={(e) => setRol(e.target.value as Rol)}
+                    disabled={cargando}
+                    className="w-full appearance-none rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
                   >
-                    {mostrarPassword ? (
-                      <EyeOff size={18} />
-                    ) : (
-                      <Eye size={18} />
-                    )}
-                  </button>
+                    <option value="operador">Operador</option>
+                    <option value="administrador">Administrador</option>
+                  </select>
                 </div>
               </div>
 
-              <div>
-                <label className="mb-2 block text-sm font-semibold text-slate-700">
-                  Confirmar contraseña
-                </label>
-
-                <input
-                  type={mostrarPassword ? "text" : "password"}
-                  value={confirmarPassword}
-                  onChange={(e) => setConfirmarPassword(e.target.value)}
-                  placeholder="Repite la contraseña"
-                  minLength={8}
-                  maxLength={72}
-                  autoComplete="new-password"
-                  required
-                  disabled={cargando}
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
-                />
-              </div>
-            </div>
-
-            {/* Rol */}
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-700">
-                Rol del usuario
-              </label>
-
-              <div className="relative">
-                <ShieldCheck
-                  size={18}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-
-                <select
-                  value={rol}
-                  onChange={(e) => setRol(e.target.value as Rol)}
-                  disabled={cargando}
-                  className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
-                >
-                  <option value="operador">Operador</option>
-                  <option value="administrador">Administrador</option>
-                </select>
-              </div>
-
-              <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Permisos del rol seleccionado
+              <div className="rounded-lg bg-slate-50 px-3.5 py-2.5 sm:col-span-7">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Permisos del rol
                 </p>
 
-                {rol === "administrador" && (
-                  <p className="text-sm text-slate-600">
-                    Acceso completo: gestiona usuarios, conductores,
-                    vehículos y órdenes; también puede aprobar órdenes.
+                {rol === "administrador" ? (
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    Acceso completo: gestiona usuarios, conductores, vehículos y
+                    órdenes; puede aprobar órdenes.
+                  </p>
+                ) : (
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    Crea y consulta sus órdenes; corrige borradores y órdenes
+                    rechazadas.
                   </p>
                 )}
-
-                {rol === "operador" && (
-                  <p className="text-sm text-slate-600">
-                    Puede crear órdenes y consultar las que ha registrado.
-                    Puede corregir borradores y órdenes rechazadas.
-                  </p>
-                )}
-
               </div>
             </div>
 
-            {/* Información */}
-            <div className="flex gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4">
-              <Info size={20} className="mt-0.5 shrink-0 text-blue-600" />
-              <p className="text-sm text-blue-800">
-                La cuenta quedará habilitada para iniciar sesión.
-                En su primer acceso, el usuario deberá cambiar esta
-                contraseña temporal antes de utilizar el sistema.
-                Entrega la contraseña por un medio seguro.
+            {/* Aviso compacto */}
+            <div className="flex items-start gap-2.5 rounded-lg border border-blue-100 bg-blue-50 px-3.5 py-2.5">
+              <Info size={16} className="mt-0.5 shrink-0 text-blue-600" />
+              <p className="text-xs text-blue-800">
+                La cuenta quedará habilitada y el usuario deberá cambiar esta
+                contraseña temporal en su primer inicio de sesión. Entrégala por
+                un medio seguro.
               </p>
             </div>
 
             {/* Mensajes */}
             {error && (
-              <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
                 {error}
               </div>
             )}
 
             {exito && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
                 {exito}
               </div>
             )}
 
             {/* Botones */}
-            <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
+            <div className="flex flex-col-reverse gap-2.5 border-t border-slate-100 pt-3.5 sm:flex-row sm:justify-end">
               <Link
                 href="/usuarios"
-                className="rounded-xl border border-slate-200 px-5 py-3 text-center text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                className="rounded-lg border border-slate-200 px-4 py-2 text-center text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
               >
                 Cancelar
               </Link>
@@ -402,16 +400,16 @@ export default function NuevoUsuarioPage() {
               <button
                 type="submit"
                 disabled={cargando}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-600 px-5 py-2 text-xs font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {cargando ? (
                   <>
-                    <LoaderCircle size={18} className="animate-spin" />
+                    <LoaderCircle size={15} className="animate-spin" />
                     Creando usuario...
                   </>
                 ) : (
                   <>
-                    <UserPlus size={18} />
+                    <UserPlus size={15} />
                     Crear usuario
                   </>
                 )}

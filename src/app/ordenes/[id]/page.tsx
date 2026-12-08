@@ -2,10 +2,8 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import {
-  ArrowLeft,
   ClipboardList,
   Loader2,
   CalendarDays,
@@ -602,7 +600,6 @@ function DetalleOrdenContenido() {
           <p className="mt-3 text-sm text-red-700">
             {error || "No se encontró la orden solicitada."}
           </p>
-
         </div>
       </div>
     );
@@ -610,6 +607,11 @@ function DetalleOrdenContenido() {
 
   const estado = aparienciaEstado[orden.estado];
   const IconoEstado = estado.icono;
+  const esPendienteAdmin =
+    orden.estado === "pendiente" && rolUsuario === "administrador";
+  const esBorradorOperador =
+    orden.estado === "borrador" &&
+    (rolUsuario === "operador" || rolUsuario === "administrador");
 
   return (
     <>
@@ -725,39 +727,37 @@ function DetalleOrdenContenido() {
         <FormatoOrdenImpresion orden={orden} esCopia />
       </div>
 
-      <div className="min-h-screen bg-slate-50 p-4 md:p-8 print:hidden">
-        <div className="mx-auto max-w-6xl space-y-6">
+      <div className="min-h-screen bg-slate-50 p-3 md:p-6 print:hidden">
+        <div className="mx-auto max-w-7xl space-y-4">
           <Breadcrumbs />
 
-          {/* ENCABEZADO */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              
+          {/* ENCABEZADO COMPACTO */}
+          <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <span className="rounded-lg bg-teal-100 p-2 text-teal-700">
+                <ClipboardList size={20} />
+              </span>
 
-              <div className="flex items-center gap-3">
-                <span className="rounded-xl bg-teal-100 p-2 text-teal-700">
-                  <ClipboardList size={25} />
-                </span>
-
-                <div>
-                  <h1 className="text-2xl font-bold text-slate-900">
-                    Detalle de orden
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-lg font-bold text-slate-900">
+                    Orden N.º {orden.numero_orden}
                   </h1>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Orden institucional N.º {orden.numero_orden}
-                  </p>
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-xs font-semibold ${estado.clases}`}
+                  >
+                    <IconoEstado size={14} />
+                    {estado.etiqueta}
+                  </span>
                 </div>
+                <p className="text-xs text-slate-500">
+                  Fecha {formatoFecha(orden.fecha)} · Unidad:{" "}
+                  {orden.unidad_administrativa}
+                </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <span
-                className={`inline-flex w-fit items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${estado.clases}`}
-              >
-                <IconoEstado size={16} />
-                {estado.etiqueta}
-              </span>
-
+            <div className="flex flex-wrap items-center gap-2">
               {rolUsuario === "administrador" && orden.estado !== "anulada" && (
                 <button
                   type="button"
@@ -768,10 +768,10 @@ function DetalleOrdenContenido() {
                     setMensajeAccion("");
                   }}
                   disabled={procesandoAccion}
-                  className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <Trash2 size={17} />
-                  Anular orden
+                  <Trash2 size={15} />
+                  Anular
                 </button>
               )}
 
@@ -779,536 +779,470 @@ function DetalleOrdenContenido() {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex w-fit items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-800"
                 >
-                  <Printer size={18} />
+                  <Printer size={15} />
                   Generar PDF
                 </button>
               )}
             </div>
           </div>
 
-          {/* INFORMACIÓN DEL ESTADO */}
+          {/* ALERTAS DE MOTIVO DE RECHAZO O ANULACIÓN */}
           {orden.estado === "rechazada" && orden.motivo_rechazo && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-5">
-              <div className="flex items-center gap-2 text-red-800">
-                <XCircle size={19} />
-                <h2 className="font-semibold">Motivo del rechazo</h2>
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+              <div className="flex items-center gap-2 text-sm font-semibold text-red-800">
+                <XCircle size={16} />
+                Motivo del rechazo
               </div>
-              <p className="mt-2 text-sm text-red-700">
+              <p className="mt-1 text-xs text-red-700">
                 {orden.motivo_rechazo}
               </p>
             </div>
           )}
 
           {orden.estado === "anulada" && orden.motivo_anulacion && (
-            <div className="rounded-xl border border-slate-300 bg-slate-100 p-5">
-              <div className="flex items-center gap-2 text-slate-800">
-                <Ban size={19} />
-                <h2 className="font-semibold">Motivo de anulación</h2>
+            <div className="rounded-xl border border-slate-300 bg-slate-100 px-4 py-3">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                <Ban size={16} />
+                Motivo de anulación
               </div>
-              <p className="mt-2 text-sm text-slate-700">
+              <p className="mt-1 text-xs text-slate-700">
                 {orden.motivo_anulacion}
               </p>
             </div>
           )}
 
-          {/* ACCIÓN PARA ENVIAR A APROBACIÓN */}
-          {orden.estado === "borrador" &&
-            (rolUsuario === "operador" || rolUsuario === "administrador") && (
-              <section className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm md:p-7">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <h2 className="font-semibold text-slate-900">
-                      Enviar orden para aprobación
-                    </h2>
+          {/* LAYOUT PRINCIPAL DE 2 COLUMNAS PARA EVITAR DESPLAZAMIENTO */}
+          <div className="grid items-start gap-4 lg:grid-cols-12">
+            {/* COLUMNA IZQUIERDA: DATOS DE LA ORDEN */}
+            <div className="space-y-4 lg:col-span-8">
+              {/* INFORMACIÓN GENERAL */}
+              <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
+                  <CalendarDays size={17} className="text-teal-700" />
+                  <h2 className="text-sm font-semibold text-slate-900">
+                    Información general
+                  </h2>
+                </div>
 
-                    <p className="mt-1 text-sm text-slate-500">
-                      Verifica los datos de la orden antes de enviarla al
-                      responsable de aprobación.
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <p className="text-[11px] font-medium uppercase text-slate-400">
+                      Número de orden
+                    </p>
+                    <p className="text-sm font-bold text-slate-900">
+                      N.º {orden.numero_orden}
                     </p>
                   </div>
+
+                  <div>
+                    <p className="text-[11px] font-medium uppercase text-slate-400">
+                      Tarjeta
+                    </p>
+                    <p className="text-sm font-bold text-slate-900">
+                      {orden.tarjeta || "—"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-[11px] font-medium uppercase text-slate-400">
+                      Fecha
+                    </p>
+                    <p className="text-sm font-semibold text-slate-800">
+                      {formatoFecha(orden.fecha)}
+                    </p>
+                  </div>
+
+                  <div className="sm:col-span-3">
+                    <p className="text-[11px] font-medium uppercase text-slate-400">
+                      Unidad administrativa
+                    </p>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+                      <Building2 size={15} className="shrink-0 text-slate-400" />
+                      {orden.unidad_administrativa}
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              {/* SOLICITANTE, CONDUCTOR Y VEHÍCULO EN GRILLA COMPACTA */}
+              <div className="grid gap-4 md:grid-cols-2">
+                {/* FUNCIONARIO SOLICITANTE */}
+                <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
+                    <UserRound size={17} className="text-teal-700" />
+                    <h2 className="text-sm font-semibold text-slate-900">
+                      Funcionario solicitante
+                    </h2>
+                  </div>
+
+                  <div className="space-y-2.5 text-sm">
+                    <div>
+                      <p className="text-[11px] font-medium uppercase text-slate-400">
+                        Nombre del solicitante
+                      </p>
+                      <p className="font-semibold text-slate-800">
+                        {orden.nombre_funcionario || "No registrado"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-[11px] font-medium uppercase text-slate-400">
+                        Cargo del solicitante
+                      </p>
+                      <p className="text-slate-700">
+                        {orden.cargo_funcionario || "No registrado"}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+
+                {/* VEHÍCULO */}
+                <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
+                    <CarFront size={17} className="text-teal-700" />
+                    <h2 className="text-sm font-semibold text-slate-900">
+                      Información del vehículo
+                    </h2>
+                  </div>
+
+                  <div className="space-y-2.5 text-sm">
+                    <div>
+                      <p className="text-[11px] font-medium uppercase text-slate-400">
+                        Placa
+                      </p>
+                      <p className="font-bold text-slate-900">
+                        {orden.placa_vehiculo}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-[11px] font-medium uppercase text-slate-400">
+                        Registro
+                      </p>
+                      <p className="text-slate-700">
+                        {orden.registro_vehiculo}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+              </div>
+
+              {/* CONDUCTOR */}
+              <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
+                  <UserRound size={17} className="text-teal-700" />
+                  <h2 className="text-sm font-semibold text-slate-900">
+                    Información del conductor
+                  </h2>
+                </div>
+
+                <div className="grid gap-3 text-sm sm:grid-cols-3">
+                  <div>
+                    <p className="text-[11px] font-medium uppercase text-slate-400">
+                      Nombre completo
+                    </p>
+                    <p className="font-semibold text-slate-800">
+                      {orden.nombre_conductor}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-[11px] font-medium uppercase text-slate-400">
+                      Cédula
+                    </p>
+                    <p className="text-slate-700">{orden.cedula_conductor}</p>
+                  </div>
+
+                  <div>
+                    <p className="text-[11px] font-medium uppercase text-slate-400">
+                      Cargo
+                    </p>
+                    <p className="text-slate-700">{orden.puesto_conductor}</p>
+                  </div>
+                </div>
+              </section>
+
+              {/* DATOS DE MOVILIZACIÓN */}
+              <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
+                  <Truck size={17} className="text-teal-700" />
+                  <h2 className="text-sm font-semibold text-slate-900">
+                    Datos de movilización
+                  </h2>
+                </div>
+
+                <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <p className="text-[11px] font-medium uppercase text-slate-400">
+                      Hora de salida
+                    </p>
+                    <p className="mt-0.5 flex items-center gap-1.5 font-semibold text-slate-800">
+                      <Clock3 size={14} className="text-slate-400" />
+                      {formatoHora(orden.hora_salida)}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-[11px] font-medium uppercase text-slate-400">
+                      Hora de llegada
+                    </p>
+                    <p className="mt-0.5 flex items-center gap-1.5 font-semibold text-slate-800">
+                      <Clock3 size={14} className="text-slate-400" />
+                      {formatoHora(orden.hora_llegada)}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-[11px] font-medium uppercase text-slate-400">
+                      Kilometraje salida
+                    </p>
+                    <p className="mt-0.5 flex items-center gap-1.5 font-semibold text-slate-800">
+                      <Gauge size={14} className="text-slate-400" />
+                      {formatoKilometraje(orden.kilometraje_salida)}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-[11px] font-medium uppercase text-slate-400">
+                      Kilometraje llegada
+                    </p>
+                    <p className="mt-0.5 flex items-center gap-1.5 font-semibold text-slate-800">
+                      <Gauge size={14} className="text-slate-400" />
+                      {formatoKilometraje(orden.kilometraje_llegada)}
+                    </p>
+                  </div>
+
+                  <div className="sm:col-span-2 lg:col-span-4">
+                    <p className="text-[11px] font-medium uppercase text-slate-400">
+                      Destino
+                    </p>
+                    <p className="mt-0.5 flex items-start gap-1.5 font-semibold text-slate-800">
+                      <MapPin
+                        size={15}
+                        className="mt-0.5 shrink-0 text-teal-700"
+                      />
+                      {orden.destino}
+                    </p>
+                  </div>
+
+                  {orden.observaciones && (
+                    <div className="sm:col-span-2 lg:col-span-4">
+                      <p className="text-[11px] font-medium uppercase text-slate-400">
+                        Observaciones
+                      </p>
+                      <p className="mt-0.5 whitespace-pre-wrap text-xs text-slate-700">
+                        {orden.observaciones}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </section>
+            </div>
+
+            {/* COLUMNA DERECHA FIJA: DECISIÓN RÁPIDA, HISTORIAL Y REGISTRO */}
+            <div className="space-y-4 lg:sticky lg:top-4 lg:col-span-4">
+              {/* ACCIONES DE APROBACIÓN EN PARTE SUPERIOR */}
+              {esPendienteAdmin && (
+                <section className="rounded-xl border border-teal-200 bg-white p-4 shadow-sm">
+                  <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
+                    <CheckCircle2 size={18} className="text-teal-700" />
+                    <h2 className="text-sm font-semibold text-slate-900">
+                      Decisión de aprobación
+                    </h2>
+                  </div>
+
+                  {errorAccion && (
+                    <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                      {errorAccion}
+                    </div>
+                  )}
+
+                  {mensajeAccion && (
+                    <div className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+                      {mensajeAccion}
+                    </div>
+                  )}
+
+                  <div className="space-y-3">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-700">
+                        Comentario de aprobación (opcional)
+                      </label>
+                      <textarea
+                        value={comentarioAprobacion}
+                        onChange={(e) => setComentarioAprobacion(e.target.value)}
+                        maxLength={1000}
+                        rows={2}
+                        placeholder="Comentario opcional..."
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => manejarDecision("aprobar")}
+                      disabled={procesandoAccion}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {procesandoAccion ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : (
+                        <CheckCircle2 size={15} />
+                      )}
+                      Aprobar orden
+                    </button>
+
+                    <div className="border-t border-slate-100 pt-3">
+                      <label className="mb-1 block text-xs font-medium text-slate-700">
+                        Motivo del rechazo *
+                      </label>
+                      <textarea
+                        value={motivoRechazo}
+                        onChange={(e) => setMotivoRechazo(e.target.value)}
+                        maxLength={1000}
+                        rows={2}
+                        placeholder="Motivo si rechazas la orden..."
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() => manejarDecision("rechazar")}
+                        disabled={procesandoAccion}
+                        className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-red-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {procesandoAccion ? (
+                          <Loader2 size={15} className="animate-spin" />
+                        ) : (
+                          <XCircle size={15} />
+                        )}
+                        Rechazar orden
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {/* ACCIÓN PARA ENVIAR BORRADOR A APROBACIÓN */}
+              {esBorradorOperador && (
+                <section className="rounded-xl border border-amber-200 bg-white p-4 shadow-sm">
+                  <h2 className="text-sm font-semibold text-slate-900">
+                    Enviar orden para aprobación
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Verifica los datos antes de enviarla a revisión.
+                  </p>
 
                   <button
                     type="button"
                     onClick={manejarEnvio}
                     disabled={procesandoAccion}
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {procesandoAccion ? (
-                      <Loader2 size={18} className="animate-spin" />
+                      <Loader2 size={15} className="animate-spin" />
                     ) : (
-                      <CheckCircle2 size={18} />
+                      <CheckCircle2 size={15} />
                     )}
                     Enviar a aprobación
                   </button>
+
+                  {errorAccion && (
+                    <div className="mt-2.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                      {errorAccion}
+                    </div>
+                  )}
+
+                  {mensajeAccion && (
+                    <div className="mt-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+                      {mensajeAccion}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* HISTORIAL COMPACTO */}
+              <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
+                  <History size={17} className="text-teal-700" />
+                  <h2 className="text-sm font-semibold text-slate-900">
+                    Historial de la orden
+                  </h2>
                 </div>
 
-                {errorAccion && (
-                  <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                    {errorAccion}
-                  </div>
-                )}
-
-                {mensajeAccion && (
-                  <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
-                    {mensajeAccion}
+                {historial.length === 0 ? (
+                  <p className="py-3 text-center text-xs text-slate-500">
+                    Sin movimientos registrados.
+                  </p>
+                ) : (
+                  <div className="max-h-60 space-y-3 overflow-y-auto pr-1">
+                    {historial.map((registro) => (
+                      <div
+                        key={registro.id}
+                        className="border-b border-slate-100 pb-2.5 text-xs last:border-0 last:pb-0"
+                      >
+                        <p className="font-semibold text-slate-800">
+                          {registro.decision === "enviada"
+                            ? "Orden enviada para aprobación"
+                            : registro.decision === "reenviada"
+                              ? "Orden reenviada para aprobación"
+                              : registro.decision === "aprobada"
+                                ? "Orden aprobada"
+                                : registro.decision === "rechazada"
+                                  ? "Orden rechazada"
+                                  : registro.decision}
+                        </p>
+                        <p className="text-slate-600">
+                          {registro.nombre_usuario} ·{" "}
+                          <span className="text-[11px] text-slate-400">
+                            {formatoFechaHora(registro.created_at)}
+                          </span>
+                        </p>
+                        {registro.comentario && (
+                          <p className="mt-1.5 rounded bg-slate-50 p-2 text-slate-700">
+                            {registro.comentario}
+                          </p>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 )}
               </section>
-            )}
 
-          {/* INFORMACIÓN GENERAL */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
-            <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
-              <CalendarDays size={21} className="text-teal-700" />
-              <div>
-                <h2 className="font-semibold text-slate-900">
-                  Información general
+              {/* FECHAS DE REGISTRO COMPACTAS */}
+              <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <h2 className="mb-2.5 text-sm font-semibold text-slate-900">
+                  Información del registro
                 </h2>
-                <p className="text-xs text-slate-500">
-                  Datos administrativos de la orden
-                </p>
-              </div>
-            </div>
 
-            <div className="grid gap-6 sm:grid-cols-3">
-              <div>
-                <p className="text-xs font-medium uppercase text-slate-400">
-                  Número de orden
-                </p>
-                <p className="mt-1 text-lg font-bold text-slate-900">
-                  N.º {orden.numero_orden}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-xs font-medium uppercase text-slate-400">
-                  Tarjeta
-                </p>
-                <p className="mt-1 text-lg font-bold text-slate-900">
-                  {orden.tarjeta || "—"}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-xs font-medium uppercase text-slate-400">
-                  Fecha
-                </p>
-                <p className="mt-1 font-semibold text-slate-800">
-                  {formatoFecha(orden.fecha)}
-                </p>
-              </div>
-
-              <div className="sm:col-span-3">
-                <p className="text-xs font-medium uppercase text-slate-400">
-                  Unidad administrativa
-                </p>
-                <p className="mt-1 flex items-center gap-2 font-semibold text-slate-800">
-                  <Building2 size={17} className="text-slate-400" />
-                  {orden.unidad_administrativa}
-                </p>
-              </div>
-            </div>
-          </section>
-
-          {/* FUNCIONARIO SOLICITANTE */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
-            <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
-              <UserRound size={21} className="text-teal-700" />
-              <div>
-                <h2 className="font-semibold text-slate-900">
-                  Funcionario solicitante
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Datos registrados en la orden
-                </p>
-              </div>
-            </div>
-
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div>
-                <p className="text-xs font-medium uppercase text-slate-400">
-                  Nombre del solicitante
-                </p>
-                <p className="mt-1 font-semibold text-slate-800">
-                  {orden.nombre_funcionario || "No registrado"}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-xs font-medium uppercase text-slate-400">
-                  Cargo del solicitante
-                </p>
-                <p className="mt-1 font-semibold text-slate-800">
-                  {orden.cargo_funcionario || "No registrado"}
-                </p>
-              </div>
-            </div>
-          </section>
-
-          {/* CONDUCTOR Y VEHÍCULO */}
-          <div className="grid gap-6 lg:grid-cols-2">
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
-              <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
-                <UserRound size={21} className="text-teal-700" />
-                <div>
-                  <h2 className="font-semibold text-slate-900">
-                    Información del conductor
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Datos registrados en la orden
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <p className="text-xs font-medium uppercase text-slate-400">
-                    Nombre completo
-                  </p>
-                  <p className="mt-1 font-semibold text-slate-800">
-                    {orden.nombre_conductor}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs font-medium uppercase text-slate-400">
-                    Cédula
-                  </p>
-                  <p className="mt-1 text-slate-700">
-                    {orden.cedula_conductor}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs font-medium uppercase text-slate-400">
-                    Cargo
-                  </p>
-                  <p className="mt-1 text-slate-700">
-                    {orden.puesto_conductor}
-                  </p>
-                </div>
-              </div>
-            </section>
-
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
-              <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
-                <CarFront size={21} className="text-teal-700" />
-                <div>
-                  <h2 className="font-semibold text-slate-900">
-                    Información del vehículo
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Datos registrados en la orden
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <p className="text-xs font-medium uppercase text-slate-400">
-                    Placa
-                  </p>
-                  <p className="mt-1 text-lg font-bold text-slate-900">
-                    {orden.placa_vehiculo}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs font-medium uppercase text-slate-400">
-                    Registro
-                  </p>
-                  <p className="mt-1 text-slate-700">
-                    {orden.registro_vehiculo}
-                  </p>
-                </div>
-              </div>
-            </section>
-          </div>
-
-          {/* DATOS DE MOVILIZACIÓN */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
-            <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
-              <Truck size={21} className="text-teal-700" />
-              <div>
-                <h2 className="font-semibold text-slate-900">
-                  Datos de movilización
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Información del recorrido
-                </p>
-              </div>
-            </div>
-
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <p className="text-xs font-medium uppercase text-slate-400">
-                  Hora de salida
-                </p>
-                <p className="mt-1 flex items-center gap-2 font-semibold text-slate-800">
-                  <Clock3 size={16} className="text-slate-400" />
-                  {formatoHora(orden.hora_salida)}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-xs font-medium uppercase text-slate-400">
-                  Hora de llegada
-                </p>
-                <p className="mt-1 flex items-center gap-2 font-semibold text-slate-800">
-                  <Clock3 size={16} className="text-slate-400" />
-                  {formatoHora(orden.hora_llegada)}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-xs font-medium uppercase text-slate-400">
-                  Kilometraje de salida
-                </p>
-                <p className="mt-1 flex items-center gap-2 font-semibold text-slate-800">
-                  <Gauge size={16} className="text-slate-400" />
-                  {formatoKilometraje(orden.kilometraje_salida)}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-xs font-medium uppercase text-slate-400">
-                  Kilometraje de llegada
-                </p>
-                <p className="mt-1 flex items-center gap-2 font-semibold text-slate-800">
-                  <Gauge size={16} className="text-slate-400" />
-                  {formatoKilometraje(orden.kilometraje_llegada)}
-                </p>
-              </div>
-
-              <div className="sm:col-span-2 lg:col-span-4">
-                <p className="text-xs font-medium uppercase text-slate-400">
-                  Destino
-                </p>
-                <p className="mt-1 flex items-start gap-2 font-semibold text-slate-800">
-                  <MapPin size={18} className="mt-0.5 shrink-0 text-teal-700" />
-                  {orden.destino}
-                </p>
-              </div>
-
-              {orden.observaciones && (
-                <div className="sm:col-span-2 lg:col-span-4">
-                  <p className="text-xs font-medium uppercase text-slate-400">
-                    Observaciones
-                  </p>
-                  <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">
-                    {orden.observaciones}
-                  </p>
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* ACCIONES DE APROBACIÓN */}
-          {orden.estado === "pendiente" && rolUsuario === "administrador" && (
-            <section className="rounded-2xl border border-teal-200 bg-white p-5 shadow-sm md:p-7">
-              <div className="mb-5 flex items-center gap-3 border-b border-slate-100 pb-4">
-                <CheckCircle2 size={22} className="text-teal-700" />
-
-                <div>
-                  <h2 className="font-semibold text-slate-900">
-                    Decisión de aprobación
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Revisa la información antes de tomar una decisión.
-                  </p>
-                </div>
-              </div>
-
-              {errorAccion && (
-                <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                  {errorAccion}
-                </div>
-              )}
-
-              {mensajeAccion && (
-                <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
-                  {mensajeAccion}
-                </div>
-              )}
-
-              <div className="space-y-4">
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Comentario de aprobación (opcional)
-                  </label>
-
-                  <textarea
-                    value={comentarioAprobacion}
-                    onChange={(e) => setComentarioAprobacion(e.target.value)}
-                    maxLength={1000}
-                    rows={3}
-                    placeholder="Escribe un comentario si lo consideras necesario..."
-                    className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => manejarDecision("aprobar")}
-                  disabled={procesandoAccion}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {procesandoAccion ? (
-                    <Loader2 size={18} className="animate-spin" />
-                  ) : (
-                    <CheckCircle2 size={18} />
-                  )}
-                  Aprobar orden
-                </button>
-
-                <div className="border-t border-slate-100 pt-4">
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Motivo del rechazo *
-                  </label>
-
-                  <textarea
-                    value={motivoRechazo}
-                    onChange={(e) => setMotivoRechazo(e.target.value)}
-                    maxLength={1000}
-                    rows={3}
-                    placeholder="Explica por qué se rechaza esta orden..."
-                    className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => manejarDecision("rechazar")}
-                    disabled={procesandoAccion}
-                    className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {procesandoAccion ? (
-                      <Loader2 size={18} className="animate-spin" />
-                    ) : (
-                      <XCircle size={18} />
-                    )}
-                    Rechazar orden
-                  </button>
-                </div>
-              </div>
-            </section>
-          )}
-
-          {/* HISTORIAL */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
-            <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-4">
-              <History size={21} className="text-teal-700" />
-              <div>
-                <h2 className="font-semibold text-slate-900">
-                  Historial de la orden
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Registro de movimientos y decisiones
-                </p>
-              </div>
-            </div>
-
-            {historial.length === 0 ? (
-              <div className="py-8 text-center">
-                <History size={30} className="mx-auto text-slate-300" />
-                <p className="mt-2 text-sm text-slate-500">
-                  Esta orden todavía no tiene movimientos registrados.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-5">
-                {historial.map((registro) => (
-                  <div key={registro.id} className="flex gap-4">
-                    <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700">
-                      <History size={17} />
-                    </div>
-
-                    <div className="min-w-0 flex-1 border-b border-slate-100 pb-5 last:border-0">
-                      <p className="font-semibold text-slate-800">
-                        {registro.decision === "enviada"
-                          ? "Orden enviada para aprobación"
-                          : registro.decision === "reenviada"
-                            ? "Orden reenviada para aprobación"
-                            : registro.decision === "aprobada"
-                              ? "Orden aprobada"
-                              : registro.decision === "rechazada"
-                                ? "Orden rechazada"
-                                : registro.decision}
-                      </p>
-
-                      <p className="mt-1 text-sm text-slate-600">
-                        Responsable: {registro.nombre_usuario}
-                      </p>
-
-                      <p className="mt-1 text-xs text-slate-400">
-                        {formatoFechaHora(registro.created_at)}
-                      </p>
-
-                      {registro.comentario && (
-                        <div className="mt-3 rounded-lg bg-slate-50 p-3">
-                          <p className="text-xs font-medium text-slate-500">
-                            Comentario
-                          </p>
-                          <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">
-                            {registro.comentario}
-                          </p>
-                        </div>
-                      )}
-                    </div>
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-400">Creación</span>
+                    <span className="font-medium text-slate-700">
+                      {formatoFechaHora(orden.created_at)}
+                    </span>
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
 
-          {/* FECHAS DE REGISTRO */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
-            <h2 className="mb-4 font-semibold text-slate-900">
-              Información del registro
-            </h2>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-400">Actualización</span>
+                    <span className="font-medium text-slate-700">
+                      {formatoFechaHora(orden.updated_at)}
+                    </span>
+                  </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <p className="text-xs font-medium uppercase text-slate-400">
-                  Fecha de creación
-                </p>
-                <p className="mt-1 text-sm text-slate-700">
-                  {formatoFechaHora(orden.created_at)}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-xs font-medium uppercase text-slate-400">
-                  Última actualización
-                </p>
-                <p className="mt-1 text-sm text-slate-700">
-                  {formatoFechaHora(orden.updated_at)}
-                </p>
-              </div>
-
-              {orden.aprobado_at && (
-                <div>
-                  <p className="text-xs font-medium uppercase text-slate-400">
-                    Fecha de aprobación
-                  </p>
-                  <p className="mt-1 text-sm text-emerald-700">
-                    {formatoFechaHora(orden.aprobado_at)}
-                  </p>
+                  {orden.aprobado_at && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-400">Aprobación</span>
+                      <span className="font-medium text-emerald-700">
+                        {formatoFechaHora(orden.aprobado_at)}
+                      </span>
+                    </div>
+                  )}
                 </div>
-              )}
+              </section>
             </div>
-          </section>
-
-          {/* ACCIONES */}
-          <div className="flex justify-end">
-            <Link
-              href="/ordenes"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-            >
-              <ArrowLeft size={17} />
-              Volver al listado
-            </Link>
           </div>
         </div>
 

@@ -338,6 +338,35 @@ export default function ReportesPage() {
           </div>
         )}
 
+        {/* EXPORTACIÓN A EXCEL */}
+        {reporte && reporte.total > 0 && (
+          <div className="flex flex-col gap-3 rounded-2xl border border-teal-200 bg-teal-50 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="font-semibold text-teal-900">
+                Exportar reporte a Excel
+              </h3>
+              <p className="mt-1 text-sm text-teal-800">
+                Descarga el archivo `.xlsx` con las hojas de detalle, resumen e
+                información del período.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={exportarExcel}
+              disabled={buscando}
+              className="flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {buscando ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <FileSpreadsheet className="h-5 w-5" />
+              )}
+              {buscando ? "Generando Excel..." : "Descargar Excel"}
+            </button>
+          </div>
+        )}
+
         {/* RESULTADOS */}
         {reporte && (
           <>
@@ -489,34 +518,7 @@ export default function ReportesPage() {
           </>
         )}
 
-        {/* EXPORTACIÓN A EXCEL */}
-        {reporte && reporte.total > 0 && (
-          <div className="flex flex-col gap-3 rounded-2xl border border-teal-200 bg-teal-50 p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h3 className="font-semibold text-teal-900">
-                Exportar reporte a Excel
-              </h3>
-              <p className="mt-1 text-sm text-teal-800">
-                Descarga el archivo `.xlsx` con las hojas de detalle, resumen e
-                información del período.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={exportarExcel}
-              disabled={buscando}
-              className="flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {buscando ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <FileSpreadsheet className="h-5 w-5" />
-              )}
-              {buscando ? "Generando Excel..." : "Descargar Excel"}
-            </button>
-          </div>
-        )}
+        
       </div>
     </div>
   );
