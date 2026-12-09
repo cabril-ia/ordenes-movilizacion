@@ -11,6 +11,7 @@ import {
   Users,
   UserRound,
   CarFront,
+  Tags,
   Map,
   UserCog,
   Plus,
@@ -46,7 +47,7 @@ const menuBase = [
     href: "/",
   },
   {
-    label: "Órdenes",
+    label: "Órdenes de Movilización",
     icon: FileText,
     href: "/ordenes",
   },
@@ -72,6 +73,11 @@ const menuAdministrador = [
     label: "Vehículos",
     icon: CarFront,
     href: "/vehiculos",
+  },
+  {
+    label: "Tipos de vehículos",
+    icon: Tags,
+    href: "/tipos-vehiculo",
   },
   {
     label: "Rutas",

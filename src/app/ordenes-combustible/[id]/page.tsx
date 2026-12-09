@@ -230,12 +230,12 @@ function FormatoOrdenImpresion({
     <div className={`copia-combustible ${esCopia ? "copia-secundaria" : ""}`}>
       <div className="encabezado-comb">
         <div className="titulo-ministerio">
-          MINISTERIO DE TRANSPORTE Y OBRAS PÚBLICAS
+          MINISTERIO DE INFRAESTRUCTURA Y TECNOLOGIA
         </div>
         <div className="titulo-direccion">
-          Dirección Administrativa - Unidad de Transporte
+          Dirección Administrativa
         </div>
-        <div className="titulo-direccion">Consumo de Combustible Ecopaís</div>
+        <div className="titulo-direccion">Consumo de Combustible</div>
       </div>
 
       <div className="fila-datos-comb">

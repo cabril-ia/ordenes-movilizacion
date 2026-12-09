@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -84,10 +90,23 @@ type OrdenCombustible = {
   created_by: string;
 };
 
-export default function EditarOrdenCombustiblePage() {
+function FallbackEdicion() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-50">
+      <div className="flex flex-col items-center gap-3">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
+        <p className="text-sm font-medium text-slate-500">
+          Cargando formulario de edición...
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function EditarOrdenCombustibleContenido() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
-  const ordenId = params.id;
+  const ordenId = params?.id ?? "";
 
   const [verificandoAcceso, setVerificandoAcceso] = useState(true);
   const [conductores, setConductores] = useState<Conductor[]>([]);
@@ -110,7 +129,9 @@ export default function EditarOrdenCombustiblePage() {
   const [vehiculoId, setVehiculoId] = useState("");
 
   const [kilometraje, setKilometraje] = useState("");
-  const [kilometrajeMinimo, setKilometrajeMinimo] = useState<number | null>(null);
+  const [kilometrajeMinimo, setKilometrajeMinimo] = useState<number | null>(
+    null
+  );
   const [consultandoKilometraje, setConsultandoKilometraje] = useState(false);
   const [kilometrajeConsultado, setKilometrajeConsultado] = useState(false);
 
@@ -174,7 +195,7 @@ export default function EditarOrdenCombustiblePage() {
   }, [router]);
 
   useEffect(() => {
-    if (verificandoAcceso) return;
+    if (verificandoAcceso || !ordenId) return;
 
     async function cargarCatalogos() {
       try {
@@ -185,7 +206,9 @@ export default function EditarOrdenCombustiblePage() {
           await Promise.all([
             fetch("/api/conductores", { cache: "no-store" }),
             fetch("/api/vehiculos", { cache: "no-store" }),
-            fetch(`/api/ordenes-combustible/${ordenId}`, { cache: "no-store" }),
+            fetch(`/api/ordenes-combustible/${ordenId}`, {
+              cache: "no-store",
+            }),
           ]);
 
         const datosOrden = await respuestaOrden.json();
@@ -245,13 +268,9 @@ export default function EditarOrdenCombustiblePage() {
           ? datosVehiculos
           : [];
 
-        setConductores(
-          listaConductores.filter((item) => item.activo)
-        );
+        setConductores(listaConductores.filter((item) => item.activo));
 
-        setVehiculos(
-          listaVehiculos.filter((item) => item.activo)
-        );
+        setVehiculos(listaVehiculos.filter((item) => item.activo));
       } catch (err) {
         setError(
           err instanceof Error
@@ -426,16 +445,7 @@ export default function EditarOrdenCombustiblePage() {
   }
 
   if (verificandoAcceso) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
-          <p className="text-sm font-medium text-slate-500">
-            Verificando permisos...
-          </p>
-        </div>
-      </div>
-    );
+    return <FallbackEdicion />;
   }
 
   return (
@@ -590,7 +600,9 @@ export default function EditarOrdenCombustiblePage() {
                     required
                     className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
                   >
-                    <option value="">Selecciona el conductor responsable</option>
+                    <option value="">
+                      Selecciona el conductor responsable
+                    </option>
                     {conductores.map((item) => (
                       <option key={item.id} value={item.id}>
                         {item.nombre} — {item.cedula}
@@ -817,5 +829,13 @@ export default function EditarOrdenCombustiblePage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function EditarOrdenCombustiblePage() {
+  return (
+    <Suspense fallback={<FallbackEdicion />}>
+      <EditarOrdenCombustibleContenido />
+    </Suspense>
   );
 }

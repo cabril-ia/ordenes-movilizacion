@@ -46,7 +46,7 @@ type Funcionario = {
 };
 
 const UNIDAD_PREDETERMINADA =
-  "DIRECCION DE TRANSPORTE Y OBRAS PUBLICAS ZONAL 7";
+  "DIRECCIÓN DISTRITAL DE 07D02 MACHALA - EL ORO - MIT";
 
 function generarTarjeta(nombre: string, fecha: string): string {
   if (!nombre || !fecha) return "";
