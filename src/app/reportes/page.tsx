@@ -16,6 +16,8 @@ import {
   FileText,
   ArrowLeft,
   AlertCircle,
+  Fuel,
+  Truck,
 } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -45,6 +47,32 @@ type Orden = {
 type RespuestaReporte = {
   data: Orden[];
   total: number;
+  fechaDesde: string;
+  fechaHasta: string;
+  generadoPor: string;
+};
+
+type TipoReporte = "movilizacion" | "combustible";
+
+type EstadoCombustible = "pendiente" | "aprobada" | "rechazada" | "anulada";
+
+type OrdenCombustibleReporte = {
+  id: string;
+  numero_solicitud: number | string;
+  numero_orden_combustible: string | null;
+  numero_ticket: string | null;
+  fecha: string;
+  tarjeta: string | null;
+  nombre_conductor_tanqueo: string | null;
+  placa: string | null;
+  cantidad_galones: number | string | null;
+  estado: EstadoCombustible;
+};
+
+type RespuestaReporteCombustible = {
+  data: OrdenCombustibleReporte[];
+  total: number;
+  galonesConsumidos: number;
   fechaDesde: string;
   fechaHasta: string;
   generadoPor: string;
@@ -82,6 +110,22 @@ export default function ReportesPage() {
   const [buscando, setBuscando] = useState(false);
   const [error, setError] = useState("");
   const [reporte, setReporte] = useState<RespuestaReporte | null>(null);
+  const [tipoReporte, setTipoReporte] = useState<TipoReporte>("movilizacion");
+  const [reporteCombustible, setReporteCombustible] =
+    useState<RespuestaReporteCombustible | null>(null);
+
+  const esCombustible = tipoReporte === "combustible";
+  const endpointReporte = esCombustible
+    ? "/api/reportes/combustible"
+    : "/api/reportes/ordenes";
+  const periodoActual = esCombustible ? reporteCombustible : reporte;
+
+  function cambiarTipoReporte(tipo: TipoReporte) {
+    setTipoReporte(tipo);
+    setError("");
+    setReporte(null);
+    setReporteCombustible(null);
+  }
 
   useEffect(() => {
     let activo = true;
@@ -131,6 +175,7 @@ export default function ReportesPage() {
 
     setError("");
     setReporte(null);
+    setReporteCombustible(null);
 
     if (!fechaDesde || !fechaHasta) {
       setError("Selecciona la fecha inicial y la fecha final.");
@@ -151,7 +196,7 @@ export default function ReportesPage() {
       });
 
       const respuesta = await fetch(
-        `/api/reportes/ordenes?${parametros.toString()}`,
+        `${endpointReporte}?${parametros.toString()}`,
         { cache: "no-store" }
       );
 
@@ -163,7 +208,11 @@ export default function ReportesPage() {
         );
       }
 
-      setReporte(resultado);
+      if (esCombustible) {
+        setReporteCombustible(resultado);
+      } else {
+        setReporte(resultado);
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -178,21 +227,34 @@ export default function ReportesPage() {
   const cantidadPorEstado = (estado: EstadoOrden) =>
     reporte?.data.filter((orden) => orden.estado === estado).length ?? 0;
 
+  const cantidadCombustiblePorEstado = (estado: EstadoCombustible) =>
+    reporteCombustible?.data.filter((orden) => orden.estado === estado)
+      .length ?? 0;
+
+  function formatoGalones(valor: number | string | null) {
+    return Number(valor ?? 0).toLocaleString("es-EC", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }
+
   async function exportarExcel() {
-    if (!reporte) return;
+    const reporteActual = periodoActual;
+
+    if (!reporteActual) return;
 
     setError("");
     setBuscando(true);
 
     try {
       const parametros = new URLSearchParams({
-        fechaDesde: reporte.fechaDesde,
-        fechaHasta: reporte.fechaHasta,
+        fechaDesde: reporteActual.fechaDesde,
+        fechaHasta: reporteActual.fechaHasta,
         formato: "excel",
       });
 
       const respuesta = await fetch(
-        `/api/reportes/ordenes?${parametros.toString()}`,
+        `${endpointReporte}?${parametros.toString()}`,
         { cache: "no-store" }
       );
 
@@ -208,7 +270,9 @@ export default function ReportesPage() {
 
       const enlace = document.createElement("a");
       enlace.href = url;
-      enlace.download = `reporte_ordenes_${reporte.fechaDesde}_${reporte.fechaHasta}.xlsx`;
+      enlace.download = esCombustible
+        ? `reporte_combustible_${reporteActual.fechaDesde}_${reporteActual.fechaHasta}.xlsx`
+        : `reporte_ordenes_${reporteActual.fechaDesde}_${reporteActual.fechaHasta}.xlsx`;
 
       document.body.appendChild(enlace);
       enlace.click();
@@ -252,13 +316,48 @@ export default function ReportesPage() {
 
               <div>
                 <h1 className="text-2xl font-bold text-slate-800 sm:text-3xl">
-                  Reportes de movilización
+                  {esCombustible
+                    ? "Reportes de combustible"
+                    : "Reportes de movilización"}
                 </h1>
                 <p className="mt-1 text-sm text-slate-500">
-                  Consulta y exportación de órdenes por período.
+                  {esCombustible
+                    ? "Consulta y exportación de órdenes de combustible por período."
+                    : "Consulta y exportación de órdenes por período."}
                 </p>
               </div>
             </div>
+          </div>
+
+          {/* SELECTOR DE TIPO DE REPORTE */}
+          <div className="inline-flex w-fit rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+            <button
+              type="button"
+              onClick={() => cambiarTipoReporte("movilizacion")}
+              disabled={buscando}
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:opacity-60 ${
+                !esCombustible
+                  ? "bg-teal-700 text-white shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              <Truck className="h-4 w-4" />
+              Movilización
+            </button>
+
+            <button
+              type="button"
+              onClick={() => cambiarTipoReporte("combustible")}
+              disabled={buscando}
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:opacity-60 ${
+                esCombustible
+                  ? "bg-teal-700 text-white shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              <Fuel className="h-4 w-4" />
+              Combustible
+            </button>
           </div>
         </div>
 
@@ -339,7 +438,7 @@ export default function ReportesPage() {
         )}
 
         {/* EXPORTACIÓN A EXCEL */}
-        {reporte && reporte.total > 0 && (
+        {periodoActual && periodoActual.total > 0 && (
           <div className="flex flex-col gap-3 rounded-2xl border border-teal-200 bg-teal-50 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="font-semibold text-teal-900">
@@ -367,8 +466,8 @@ export default function ReportesPage() {
           </div>
         )}
 
-        {/* RESULTADOS */}
-        {reporte && (
+        {/* RESULTADOS DE MOVILIZACIÓN */}
+        {!esCombustible && reporte && (
           <>
             <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -518,7 +617,163 @@ export default function ReportesPage() {
           </>
         )}
 
-        
+        {/* RESULTADOS DE COMBUSTIBLE */}
+        {esCombustible && reporteCombustible && (
+          <>
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-slate-500">Total de órdenes</p>
+                  <ClipboardList className="h-5 w-5 text-teal-700" />
+                </div>
+                <p className="mt-3 text-3xl font-bold text-slate-800">
+                  {reporteCombustible.total}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-slate-500">Galones consumidos</p>
+                  <Fuel className="h-5 w-5 text-teal-700" />
+                </div>
+                <p className="mt-3 text-3xl font-bold text-teal-700">
+                  {formatoGalones(reporteCombustible.galonesConsumidos)}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-slate-500">Aprobadas</p>
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                </div>
+                <p className="mt-3 text-3xl font-bold text-emerald-700">
+                  {cantidadCombustiblePorEstado("aprobada")}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-slate-500">Pendientes</p>
+                  <Clock3 className="h-5 w-5 text-amber-600" />
+                </div>
+                <p className="mt-3 text-3xl font-bold text-amber-700">
+                  {cantidadCombustiblePorEstado("pendiente")}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-slate-500">Rechazadas</p>
+                  <XCircle className="h-5 w-5 text-red-600" />
+                </div>
+                <p className="mt-3 text-3xl font-bold text-red-700">
+                  {cantidadCombustiblePorEstado("rechazada")}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-slate-500">Anuladas</p>
+                  <Ban className="h-5 w-5 text-slate-600" />
+                </div>
+                <p className="mt-3 text-3xl font-bold text-slate-700">
+                  {cantidadCombustiblePorEstado("anulada")}
+                </p>
+              </div>
+            </section>
+
+            {/* TABLA */}
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <div className="flex flex-col gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="font-semibold text-slate-800">
+                    Órdenes de combustible encontradas
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    {reporteCombustible.fechaDesde} al{" "}
+                    {reporteCombustible.fechaHasta}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 rounded-lg bg-teal-50 px-3 py-2 text-sm font-medium text-teal-800">
+                  <ClipboardList className="h-4 w-4" />
+                  {reporteCombustible.total} registros
+                </div>
+              </div>
+
+              {reporteCombustible.data.length === 0 ? (
+                <div className="px-5 py-14 text-center">
+                  <ClipboardList className="mx-auto h-12 w-12 text-slate-300" />
+                  <p className="mt-3 font-medium text-slate-700">
+                    No se encontraron órdenes
+                  </p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    No existen órdenes de combustible registradas en el período
+                    seleccionado.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-225 text-left text-sm">
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                      <tr>
+                        <th className="px-5 py-4 font-semibold">N.º solicitud</th>
+                        <th className="px-5 py-4 font-semibold">Fecha</th>
+                        <th className="px-5 py-4 font-semibold">Orden / Ticket</th>
+                        <th className="px-5 py-4 font-semibold">Conductor tanqueo</th>
+                        <th className="px-5 py-4 font-semibold">Placa</th>
+                        <th className="px-5 py-4 font-semibold">Galones</th>
+                        <th className="px-5 py-4 font-semibold">Estado</th>
+                      </tr>
+                    </thead>
+
+                    <tbody className="divide-y divide-slate-100">
+                      {reporteCombustible.data.map((orden) => {
+                        const estado = estados[orden.estado] ?? estados.pendiente;
+
+                        return (
+                          <tr
+                            key={orden.id}
+                            className="transition hover:bg-slate-50"
+                          >
+                            <td className="whitespace-nowrap px-5 py-4 font-semibold text-slate-800">
+                              {orden.numero_solicitud}
+                            </td>
+                            <td className="whitespace-nowrap px-5 py-4 text-slate-600">
+                              {orden.fecha}
+                            </td>
+                            <td className="whitespace-nowrap px-5 py-4 text-slate-600">
+                              {orden.numero_orden_combustible || "—"}
+                              <span className="block text-xs text-slate-400">
+                                Ticket: {orden.numero_ticket || "—"}
+                              </span>
+                            </td>
+                            <td className="px-5 py-4 text-slate-700">
+                              {orden.nombre_conductor_tanqueo || "—"}
+                            </td>
+                            <td className="whitespace-nowrap px-5 py-4 font-medium text-slate-700">
+                              {orden.placa || "—"}
+                            </td>
+                            <td className="whitespace-nowrap px-5 py-4 font-semibold text-teal-700">
+                              {formatoGalones(orden.cantidad_galones)}
+                            </td>
+                            <td className="whitespace-nowrap px-5 py-4">
+                              <span
+                                className={`rounded-full px-3 py-1 text-xs font-semibold ${estado.color}`}
+                              >
+                                {estado.label}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </>
+        )}
       </div>
     </div>
   );

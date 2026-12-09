@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   LayoutDashboard,
   FileText,
+  Fuel,
   Users,
   UserRound,
   CarFront,
@@ -48,6 +49,11 @@ const menuBase = [
     label: "Órdenes",
     icon: FileText,
     href: "/ordenes",
+  },
+  {
+    label: "Órdenes de Combustible",
+    icon: Fuel,
+    href: "/ordenes-combustible",
   },
 ];
 
@@ -261,10 +267,6 @@ export default function Home() {
           : [],
     },
   ].filter((seccion) => seccion.items.length > 0);
-
-  const menuItems = menuSecciones.flatMap(
-    (seccion) => seccion.items
-  );
 
   const estadisticas = [
     {

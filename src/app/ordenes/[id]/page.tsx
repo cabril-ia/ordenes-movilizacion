@@ -158,10 +158,16 @@ function obtenerSiglas(nombre: string) {
 
   if (partes.length === 0 || !partes[0]) return "";
 
+  // Formato del nombre: nombres + primer apellido + segundo apellido.
+  // Se usa la inicial del primer nombre y la del primer apellido
+  // (penúltima palabra). Con solo dos palabras, la segunda es el apellido.
+  // Ej.: "Daniel Fernando Salinas Carrion" → "DS".
   const primera = partes[0][0];
-  const ultima = partes.length > 1 ? partes[partes.length - 1][0] : "";
+  const indiceApellido =
+    partes.length >= 3 ? partes.length - 2 : partes.length - 1;
+  const apellido = indiceApellido > 0 ? partes[indiceApellido][0] : "";
 
-  return `${primera}${ultima}`.toUpperCase();
+  return `${primera}${apellido}`.toUpperCase();
 }
 
 function FormatoOrdenImpresion({

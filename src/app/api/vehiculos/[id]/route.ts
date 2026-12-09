@@ -31,6 +31,7 @@ const editarSchema = z.object({
   marca: textoOpcional(60),
   color: textoOpcional(40),
   vigencia_matricula: fechaSchema,
+  tipo_vehiculo_id: z.string().uuid().nullable(),
 }).strict();
 
 const estadoSchema = z.object({
@@ -147,6 +148,7 @@ export async function PATCH(
       marca,
       color,
       vigencia_matricula,
+      tipo_vehiculo_id,
     } = validacionEdicion.data;
 
     const { error } = await supabase.rpc("actualizar_vehiculo", {
@@ -158,6 +160,7 @@ export async function PATCH(
       p_marca: marca,
       p_color: color,
       p_vigencia_matricula: vigencia_matricula,
+      p_tipo_vehiculo_id: tipo_vehiculo_id,
     });
 
     if (error) {

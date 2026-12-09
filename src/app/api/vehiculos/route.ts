@@ -31,6 +31,7 @@ const vehiculoSchema = z.object({
   marca: textoOpcional(60),
   color: textoOpcional(40),
   vigencia_matricula: fechaSchema,
+  tipo_vehiculo_id: z.string().uuid().nullable(),
 }).strict();
 
 async function verificarAdministrador() {
@@ -108,6 +109,11 @@ export async function GET() {
       marca,
       color,
       vigencia_matricula,
+      tipo_vehiculo_id,
+      tipos_vehiculo (
+        id,
+        nombre
+      ),
       activo,
       created_at,
       updated_at
@@ -154,6 +160,7 @@ export async function POST(request: Request) {
       marca,
       color,
       vigencia_matricula,
+      tipo_vehiculo_id,
     } = validacion.data;
 
     const { error } = await supabase.rpc("crear_vehiculo", {
@@ -164,6 +171,7 @@ export async function POST(request: Request) {
       p_marca: marca,
       p_color: color,
       p_vigencia_matricula: vigencia_matricula,
+      p_tipo_vehiculo_id: tipo_vehiculo_id,
     });
 
     if (error) {

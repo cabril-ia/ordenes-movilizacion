@@ -21,6 +21,11 @@ import {
   FileText,
 } from "lucide-react";
 
+type TipoVehiculo = {
+  id: string;
+  nombre: string;
+};
+
 type Vehiculo = {
   id: string;
   placa: string;
@@ -30,6 +35,11 @@ type Vehiculo = {
   marca: string | null;
   color: string | null;
   vigencia_matricula: string | null;
+  tipo_vehiculo_id: string | null;
+  tipos_vehiculo: {
+    id: string;
+    nombre: string;
+  } | null;
   activo: boolean;
   created_at: string;
   updated_at: string;
@@ -43,6 +53,7 @@ type FormularioVehiculo = {
   marca: string;
   color: string;
   vigencia_matricula: string;
+  tipo_vehiculo_id: string;
 };
 
 const formularioInicial: FormularioVehiculo = {
@@ -53,6 +64,7 @@ const formularioInicial: FormularioVehiculo = {
   marca: "",
   color: "",
   vigencia_matricula: "",
+  tipo_vehiculo_id: "",
 };
 
 export default function VehiculosPage() {
@@ -60,6 +72,7 @@ export default function VehiculosPage() {
   const [verificandoAcceso, setVerificandoAcceso] = useState(true);
 
   const [vehiculos, setVehiculos] = useState<Vehiculo[]>([]);
+  const [tiposVehiculo, setTiposVehiculo] = useState<TipoVehiculo[]>([]);
   const [busqueda, setBusqueda] = useState("");
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
@@ -102,6 +115,23 @@ export default function VehiculosPage() {
     }
   }, []);
 
+  const cargarTiposVehiculo = useCallback(async () => {
+    const supabase = createClient();
+
+    const { data, error } = await supabase
+      .from("tipos_vehiculo")
+      .select("id, nombre")
+      .eq("activo", true)
+      .order("nombre", { ascending: true });
+
+    if (error) {
+      console.error("Error al cargar tipos de vehículo:", error);
+      return;
+    }
+
+    setTiposVehiculo(data ?? []);
+  }, []);
+
   useEffect(() => {
     async function verificarAcceso() {
       const supabase = createClient();
@@ -135,10 +165,11 @@ export default function VehiculosPage() {
 
       setVerificandoAcceso(false);
       await cargarVehiculos();
+      await cargarTiposVehiculo();
     }
 
     void verificarAcceso();
-  }, [router, cargarVehiculos]);
+  }, [router, cargarVehiculos, cargarTiposVehiculo]);
 
   const vehiculosFiltrados = useMemo(() => {
     const termino = busqueda.toLowerCase().trim();
@@ -152,6 +183,7 @@ export default function VehiculosPage() {
         vehiculo.marca || "",
         vehiculo.modelo || "",
         vehiculo.color || "",
+        vehiculo.tipos_vehiculo?.nombre || "",
         vehiculo.anio_fabricacion?.toString() || "",
       ].some((valor) => valor.toLowerCase().includes(termino))
     );
@@ -179,6 +211,7 @@ export default function VehiculosPage() {
       marca: vehiculo.marca || "",
       color: vehiculo.color || "",
       vigencia_matricula: vehiculo.vigencia_matricula || "",
+      tipo_vehiculo_id: vehiculo.tipo_vehiculo_id || "",
     });
     setError("");
     setMensaje("");
@@ -206,6 +239,7 @@ export default function VehiculosPage() {
     const marca = formulario.marca.trim();
     const color = formulario.color.trim();
     const vigenciaMatricula = formulario.vigencia_matricula;
+    const tipoVehiculoId = formulario.tipo_vehiculo_id || null;
 
     if (placa.length < 3 || placa.length > 15) {
       setError("La placa debe tener entre 3 y 15 caracteres.");
@@ -252,6 +286,7 @@ export default function VehiculosPage() {
             marca: marca || null,
             color: color || null,
             vigencia_matricula: vigenciaMatricula || null,
+            tipo_vehiculo_id: tipoVehiculoId,
           }),
         }
       );
@@ -372,7 +407,10 @@ export default function VehiculosPage() {
 
           <div className="flex flex-wrap gap-2">
             <button
-              onClick={() => void cargarVehiculos()}
+              onClick={() => {
+                void cargarVehiculos();
+                void cargarTiposVehiculo();
+              }}
               disabled={cargando}
               className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
             >
@@ -545,6 +583,11 @@ export default function VehiculosPage() {
                                 .filter(Boolean)
                                 .join(" ") || "Sin marca ni modelo"}
                             </p>
+                            {vehiculo.tipos_vehiculo?.nombre && (
+                              <p className="mt-1 text-xs font-medium text-teal-700">
+                                Tipo: {vehiculo.tipos_vehiculo.nombre}
+                              </p>
+                            )}
                             <p className="text-xs text-slate-400">
                               {[vehiculo.anio_fabricacion, vehiculo.color]
                                 .filter(Boolean)
@@ -734,6 +777,31 @@ export default function VehiculosPage() {
                       className="w-full rounded-lg border border-slate-300 py-3 pl-10 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                    Tipo de vehículo
+                  </label>
+
+                  <select
+                    value={formulario.tipo_vehiculo_id}
+                    onChange={(e) =>
+                      setFormulario({
+                        ...formulario,
+                        tipo_vehiculo_id: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  >
+                    <option value="">Sin especificar</option>
+
+                    {tiposVehiculo.map((tipo) => (
+                      <option key={tipo.id} value={tipo.id}>
+                        {tipo.nombre}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
