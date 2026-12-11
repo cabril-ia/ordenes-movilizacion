@@ -26,6 +26,13 @@ type TipoVehiculo = {
   nombre: string;
 };
 
+type Conductor = {
+  id: string;
+  cedula: string;
+  nombre: string;
+  activo: boolean;
+};
+
 type Vehiculo = {
   id: string;
   placa: string;
@@ -36,9 +43,16 @@ type Vehiculo = {
   color: string | null;
   vigencia_matricula: string | null;
   tipo_vehiculo_id: string | null;
+  conductor_responsable_id: string | null;
   tipos_vehiculo: {
     id: string;
     nombre: string;
+  } | null;
+  conductor_responsable: {
+    id: string;
+    cedula: string;
+    nombre: string;
+    activo: boolean;
   } | null;
   activo: boolean;
   created_at: string;
@@ -54,6 +68,7 @@ type FormularioVehiculo = {
   color: string;
   vigencia_matricula: string;
   tipo_vehiculo_id: string;
+  conductor_responsable_id: string;
 };
 
 const formularioInicial: FormularioVehiculo = {
@@ -65,6 +80,7 @@ const formularioInicial: FormularioVehiculo = {
   color: "",
   vigencia_matricula: "",
   tipo_vehiculo_id: "",
+  conductor_responsable_id: "",
 };
 
 export default function VehiculosPage() {
@@ -73,6 +89,8 @@ export default function VehiculosPage() {
 
   const [vehiculos, setVehiculos] = useState<Vehiculo[]>([]);
   const [tiposVehiculo, setTiposVehiculo] = useState<TipoVehiculo[]>([]);
+  const [conductores, setConductores] = useState<Conductor[]>([]);
+  const [cargandoConductores, setCargandoConductores] = useState(false);
   const [busqueda, setBusqueda] = useState("");
   const [filtroEstado, setFiltroEstado] = useState<
     "activos" | "inactivos" | "todos"
@@ -135,6 +153,27 @@ export default function VehiculosPage() {
     setTiposVehiculo(data ?? []);
   }, []);
 
+  const cargarConductores = useCallback(async () => {
+    setCargandoConductores(true);
+
+    const supabase = createClient();
+
+    const { data, error } = await supabase
+      .from("conductores")
+      .select("id, cedula, nombre, activo")
+      .eq("activo", true)
+      .order("nombre", { ascending: true });
+
+    if (error) {
+      console.error("Error al cargar conductores:", error);
+      setConductores([]);
+    } else {
+      setConductores(data ?? []);
+    }
+
+    setCargandoConductores(false);
+  }, []);
+
   useEffect(() => {
     async function verificarAcceso() {
       const supabase = createClient();
@@ -169,10 +208,25 @@ export default function VehiculosPage() {
       setVerificandoAcceso(false);
       await cargarVehiculos();
       await cargarTiposVehiculo();
+      await cargarConductores();
     }
 
     void verificarAcceso();
-  }, [router, cargarVehiculos, cargarTiposVehiculo]);
+  }, [router, cargarVehiculos, cargarTiposVehiculo, cargarConductores]);
+
+  const conductoresDisponibles = useMemo(() => {
+    return conductores.filter((conductor) => {
+      const vehiculoAsignado = vehiculos.find(
+        (vehiculo) =>
+          vehiculo.conductor_responsable_id === conductor.id
+      );
+
+      return (
+        !vehiculoAsignado ||
+        vehiculoAsignado.id === vehiculoSeleccionado?.id
+      );
+    });
+  }, [conductores, vehiculos, vehiculoSeleccionado]);
 
   const vehiculosFiltrados = useMemo(() => {
     const termino = busqueda.toLowerCase().trim();
@@ -185,15 +239,23 @@ export default function VehiculosPage() {
       if (!coincideEstado) return false;
       if (!termino) return true;
 
-      return [
-        vehiculo.placa,
-        vehiculo.registro,
-        vehiculo.marca || "",
-        vehiculo.modelo || "",
-        vehiculo.color || "",
-        vehiculo.tipos_vehiculo?.nombre || "",
-        vehiculo.anio_fabricacion?.toString() || "",
-      ].some((valor) => valor.toLowerCase().includes(termino));
+      return (
+        [
+          vehiculo.placa,
+          vehiculo.registro,
+          vehiculo.marca || "",
+          vehiculo.modelo || "",
+          vehiculo.color || "",
+          vehiculo.tipos_vehiculo?.nombre || "",
+          vehiculo.anio_fabricacion?.toString() || "",
+        ].some((valor) => valor.toLowerCase().includes(termino)) ||
+        (vehiculo.conductor_responsable?.nombre ?? "")
+          .toLowerCase()
+          .includes(termino) ||
+        (vehiculo.conductor_responsable?.cedula ?? "")
+          .toLowerCase()
+          .includes(termino)
+      );
     });
   }, [vehiculos, busqueda, filtroEstado]);
 
@@ -220,6 +282,7 @@ export default function VehiculosPage() {
       color: vehiculo.color || "",
       vigencia_matricula: vehiculo.vigencia_matricula || "",
       tipo_vehiculo_id: vehiculo.tipo_vehiculo_id || "",
+      conductor_responsable_id: vehiculo.conductor_responsable_id ?? "",
     });
     setError("");
     setMensaje("");
@@ -259,6 +322,11 @@ export default function VehiculosPage() {
       return;
     }
 
+    if (!formulario.conductor_responsable_id) {
+      setError("Debes seleccionar un conductor responsable.");
+      return;
+    }
+
     if (anioFabricacion) {
       const anio = Number(anioFabricacion);
 
@@ -295,6 +363,7 @@ export default function VehiculosPage() {
             color: color || null,
             vigencia_matricula: vigenciaMatricula || null,
             tipo_vehiculo_id: tipoVehiculoId,
+            conductor_responsable_id: formulario.conductor_responsable_id,
           }),
         }
       );
@@ -518,13 +587,14 @@ export default function VehiculosPage() {
                 onClick={() => {
                   void cargarVehiculos();
                   void cargarTiposVehiculo();
+                  void cargarConductores();
                 }}
-                disabled={cargando}
+                disabled={cargando || cargandoConductores}
                 className="btn btn-secundario"
               >
                 <RefreshCw
                   size={16}
-                  className={cargando ? "animate-spin" : ""}
+                  className={cargando || cargandoConductores ? "animate-spin" : ""}
                 />
                 Actualizar
               </button>
@@ -539,7 +609,7 @@ export default function VehiculosPage() {
                 type="text"
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar por placa, registro, tipo, marca, modelo o color..."
+                placeholder="Buscar por placa, registro, tipo, marca, modelo, color, conductor o cédula..."
                 className="campo w-full pl-10 pr-4"
               />
             </div>
@@ -606,6 +676,7 @@ export default function VehiculosPage() {
                   <thead>
                     <tr>
                       <th>Vehículo</th>
+                      <th>Conductor responsable</th>
                       <th>Registro</th>
                       <th>Vigencia matrícula</th>
                       <th>Fecha de registro</th>
@@ -655,6 +726,24 @@ export default function VehiculosPage() {
                               </span>
                             </div>
                           </div>
+                        </td>
+
+                        {/* CONDUCTOR RESPONSABLE */}
+                        <td className="px-4 py-3">
+                          {vehiculo.conductor_responsable ? (
+                            <div>
+                              <p className="font-medium text-slate-800">
+                                {vehiculo.conductor_responsable.nombre}
+                              </p>
+                              <p className="text-xs text-slate-500">
+                                {vehiculo.conductor_responsable.cedula}
+                              </p>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-amber-600">
+                              Sin asignar
+                            </span>
+                          )}
                         </td>
 
                         {/* REGISTRO */}
@@ -737,23 +826,26 @@ export default function VehiculosPage() {
             if (e.target === e.currentTarget) cerrarModal();
           }}
         >
-          <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-start justify-between border-b border-slate-200 p-5">
-              <div>
-                <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-                  <CarFront size={21} />
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex shrink-0 items-start justify-between border-b border-slate-200 px-5 py-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+                  <CarFront size={20} />
                 </div>
-                <h2 className="text-lg font-bold text-slate-900">
-                  {vehiculoSeleccionado
-                    ? "Editar vehículo"
-                    : "Registrar vehículo"}
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Completa la información del vehículo institucional.
-                </p>
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900">
+                    {vehiculoSeleccionado
+                      ? "Editar vehículo"
+                      : "Registrar vehículo"}
+                  </h2>
+                  <p className="text-sm text-slate-500">
+                    Completa la información del vehículo institucional.
+                  </p>
+                </div>
               </div>
 
               <button
+                type="button"
                 onClick={cerrarModal}
                 disabled={guardando}
                 className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
@@ -762,8 +854,11 @@ export default function VehiculosPage() {
               </button>
             </div>
 
-            <form onSubmit={guardarVehiculo}>
-              <div className="space-y-5 p-5">
+            <form
+              onSubmit={guardarVehiculo}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
                 {error && (
                   <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
                     <XCircle size={18} className="shrink-0" />
@@ -771,89 +866,121 @@ export default function VehiculosPage() {
                   </div>
                 )}
 
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Placa del vehículo
-                  </label>
-                  <div className="relative">
-                    <Hash
-                      size={17}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                    />
-                    <input
-                      type="text"
-                      required
-                      maxLength={15}
-                      value={formulario.placa}
-                      onChange={(e) =>
-                        setFormulario((prev) => ({
-                          ...prev,
-                          placa: e.target.value.toUpperCase(),
-                        }))
-                      }
-                      placeholder="Ej. ABC-1234"
-                      className="campo w-full pl-10 pr-3 uppercase placeholder:normal-case"
-                    />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                      Placa del vehículo
+                    </label>
+                    <div className="relative">
+                      <Hash
+                        size={17}
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                      />
+                      <input
+                        type="text"
+                        required
+                        maxLength={15}
+                        value={formulario.placa}
+                        onChange={(e) =>
+                          setFormulario((prev) => ({
+                            ...prev,
+                            placa: e.target.value.toUpperCase(),
+                          }))
+                        }
+                        placeholder="Ej. ABC-1234"
+                        className="campo w-full pl-10 pr-3 uppercase placeholder:normal-case"
+                      />
+                    </div>
                   </div>
-                  <p className="mt-1.5 text-xs text-slate-400">
-                    Ingresa la placa del vehículo.
-                  </p>
-                </div>
 
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Número de registro
-                  </label>
-                  <div className="relative">
-                    <FileText
-                      size={17}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                    />
-                    <input
-                      type="text"
-                      required
-                      maxLength={20}
-                      value={formulario.registro}
-                      onChange={(e) =>
-                        setFormulario((prev) => ({
-                          ...prev,
-                          registro: e.target.value,
-                        }))
-                      }
-                      placeholder="Ej. 001-2026"
-                      className="campo w-full pl-10 pr-3"
-                    />
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                      Número de registro
+                    </label>
+                    <div className="relative">
+                      <FileText
+                        size={17}
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                      />
+                      <input
+                        type="text"
+                        required
+                        maxLength={20}
+                        value={formulario.registro}
+                        onChange={(e) =>
+                          setFormulario((prev) => ({
+                            ...prev,
+                            registro: e.target.value,
+                          }))
+                        }
+                        placeholder="Ej. 001-2026"
+                        className="campo w-full pl-10 pr-3"
+                      />
+                    </div>
                   </div>
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                    Tipo de vehículo
-                  </label>
-
-                  <select
-                    value={formulario.tipo_vehiculo_id}
-                    onChange={(e) =>
-                      setFormulario({
-                        ...formulario,
-                        tipo_vehiculo_id: e.target.value,
-                      })
-                    }
-                    className="campo w-full"
-                  >
-                    <option value="">Sin especificar</option>
-
-                    {tiposVehiculo.map((tipo) => (
-                      <option key={tipo.id} value={tipo.id}>
-                        {tipo.nombre}
-                      </option>
-                    ))}
-                  </select>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="mb-2 block text-sm font-medium text-slate-700">
+                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                      Tipo de vehículo
+                    </label>
+
+                    <select
+                      value={formulario.tipo_vehiculo_id}
+                      onChange={(e) =>
+                        setFormulario({
+                          ...formulario,
+                          tipo_vehiculo_id: e.target.value,
+                        })
+                      }
+                      className="campo w-full"
+                    >
+                      <option value="">Sin especificar</option>
+
+                      {tiposVehiculo.map((tipo) => (
+                        <option key={tipo.id} value={tipo.id}>
+                          {tipo.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                      Conductor responsable
+                    </label>
+
+                    <select
+                      required
+                      value={formulario.conductor_responsable_id}
+                      onChange={(e) =>
+                        setFormulario((prev) => ({
+                          ...prev,
+                          conductor_responsable_id: e.target.value,
+                        }))
+                      }
+                      disabled={cargandoConductores}
+                      className="campo w-full"
+                    >
+                      <option value="">
+                        {cargandoConductores
+                          ? "Cargando conductores..."
+                          : "Selecciona un conductor"}
+                      </option>
+
+                      {conductoresDisponibles.map((conductor) => (
+                        <option key={conductor.id} value={conductor.id}>
+                          {conductor.nombre} ({conductor.cedula})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
                       Año de fabricación
                     </label>
                     <input
@@ -873,7 +1000,7 @@ export default function VehiculosPage() {
                   </div>
 
                   <div>
-                    <label className="mb-2 block text-sm font-medium text-slate-700">
+                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
                       Marca
                     </label>
                     <input
@@ -892,7 +1019,7 @@ export default function VehiculosPage() {
                   </div>
 
                   <div>
-                    <label className="mb-2 block text-sm font-medium text-slate-700">
+                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
                       Modelo
                     </label>
                     <input
@@ -911,7 +1038,7 @@ export default function VehiculosPage() {
                   </div>
 
                   <div>
-                    <label className="mb-2 block text-sm font-medium text-slate-700">
+                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
                       Color
                     </label>
                     <input
@@ -930,25 +1057,27 @@ export default function VehiculosPage() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">
-                    Vigencia de matrícula
-                  </label>
-                  <input
-                    type="date"
-                    value={formulario.vigencia_matricula}
-                    onChange={(e) =>
-                      setFormulario((prev) => ({
-                        ...prev,
-                        vigencia_matricula: e.target.value,
-                      }))
-                    }
-                    className="campo w-full"
-                  />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                      Vigencia de matrícula
+                    </label>
+                    <input
+                      type="date"
+                      value={formulario.vigencia_matricula}
+                      onChange={(e) =>
+                        setFormulario((prev) => ({
+                          ...prev,
+                          vigencia_matricula: e.target.value,
+                        }))
+                      }
+                      className="campo w-full"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="flex flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 p-5 sm:flex-row sm:justify-end">
+              <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   onClick={cerrarModal}

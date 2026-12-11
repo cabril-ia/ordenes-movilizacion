@@ -32,6 +32,7 @@ const editarSchema = z.object({
   color: textoOpcional(40),
   vigencia_matricula: fechaSchema,
   tipo_vehiculo_id: z.string().uuid().nullable(),
+  conductor_responsable_id: z.string().uuid(),
 }).strict();
 
 const estadoSchema = z.object({
@@ -149,6 +150,7 @@ export async function PATCH(
       color,
       vigencia_matricula,
       tipo_vehiculo_id,
+      conductor_responsable_id,
     } = validacionEdicion.data;
 
     const { error } = await supabase.rpc("actualizar_vehiculo", {
@@ -161,12 +163,16 @@ export async function PATCH(
       p_color: color,
       p_vigencia_matricula: vigencia_matricula,
       p_tipo_vehiculo_id: tipo_vehiculo_id,
+      p_conductor_responsable_id: conductor_responsable_id,
     });
 
     if (error) {
       if (error.code === "23505") {
         return NextResponse.json(
-          { error: "La placa o el registro ya están registrados." },
+          {
+            error:
+              "La placa, el registro o el conductor responsable ya están asignados.",
+          },
           { status: 409 }
         );
       }

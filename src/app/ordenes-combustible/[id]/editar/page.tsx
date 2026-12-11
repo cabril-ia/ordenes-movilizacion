@@ -51,7 +51,7 @@ type CompraCombustible = {
 
 type TicketCombustible = {
   id: string;
-  numero_ticket: number;
+  numero_ticket: string;
   cantidad_galones: number;
   activo: boolean;
   estado_ticket: "disponible" | "reservado" | "utilizado";
@@ -214,7 +214,12 @@ function EditarOrdenCombustibleContenido() {
               (ticket.estado_ticket === "disponible" ||
                 ticket.id === ticketPermitidoId)
           )
-          .sort((a, b) => a.numero_ticket - b.numero_ticket)
+          .sort((a, b) =>
+            a.numero_ticket.localeCompare(b.numero_ticket, "es", {
+              numeric: true,
+              sensitivity: "base",
+            })
+          )
       );
     } catch (err) {
       setError(

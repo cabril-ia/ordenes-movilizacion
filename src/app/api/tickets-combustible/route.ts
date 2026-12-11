@@ -4,11 +4,16 @@ import { createClient } from "@/lib/supabase/server";
 
 const ticketSchema = z.object({
   compra_combustible_id: z.string().uuid("Selecciona una compra válida."),
-  numero_ticket: z.coerce
-    .number()
-    .int("El número de ticket debe ser entero.")
-    .positive("El número de ticket debe ser mayor que cero.")
-    .max(2147483647, "El número de ticket es demasiado grande."),
+  numero_ticket: z
+    .string()
+    .trim()
+    .min(1, "El número de ticket es obligatorio.")
+    .max(30, "El número de ticket no puede superar 30 caracteres.")
+    .regex(
+      /^[A-Z0-9-]+$/i,
+      "El número de ticket solo puede contener letras, números y guiones."
+    )
+    .transform((valor) => valor.toUpperCase()),
   cantidad_galones: z.coerce
     .number()
     .positive("La cantidad de galones debe ser mayor que cero.")
@@ -142,8 +147,7 @@ export async function GET(request: Request) {
       .select(
         "id, compra_combustible_id, numero_ticket, cantidad_galones, created_at, activo, eliminado_at"
       )
-      .eq("compra_combustible_id", compraId)
-      .order("numero_ticket", { ascending: true });
+      .eq("compra_combustible_id", compraId);
 
     if (error) {
       console.error("Error consultando tickets:", error.message);
@@ -155,6 +159,12 @@ export async function GET(request: Request) {
     }
 
     const ticketsBase = todosLosTickets ?? [];
+    ticketsBase.sort((a, b) =>
+      a.numero_ticket.localeCompare(b.numero_ticket, "es", {
+        numeric: true,
+        sensitivity: "base",
+      })
+    );
     const ticketIds = ticketsBase.map((ticket) => ticket.id);
 
     let ordenes: {

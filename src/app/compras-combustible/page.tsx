@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { useConfirmar } from "@/components/ConfirmDialog";
+import { ImportarTicketsExcel } from "@/components/ImportarTicketsExcel";
 import {
   ShoppingCart,
   Plus,
@@ -272,6 +273,16 @@ export default function ComprasCombustiblePage() {
             <p>{mensajeExito}</p>
           </div>
         )}
+
+        <ImportarTicketsExcel
+          onImportSuccess={() => {
+            setError("");
+            setMensajeExito(
+              "Tickets importados desde Excel correctamente."
+            );
+            void cargarCompras();
+          }}
+        />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

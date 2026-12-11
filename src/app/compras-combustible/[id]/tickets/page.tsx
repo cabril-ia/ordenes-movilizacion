@@ -32,7 +32,7 @@ type Compra = {
 type TicketCombustible = {
   id: string;
   compra_combustible_id: string;
-  numero_ticket: number;
+  numero_ticket: string;
   cantidad_galones: number;
   created_at: string;
   activo: boolean;
@@ -184,12 +184,12 @@ function ContenidoTicketsCompra() {
   }, [cargarDatos]);
 
   const ticketsFiltrados = useMemo(() => {
-    const termino = busqueda.trim();
+    const termino = busqueda.trim().toLowerCase();
 
     if (!termino) return tickets;
 
     return tickets.filter((ticket) =>
-      String(ticket.numero_ticket).includes(termino)
+      ticket.numero_ticket.toLowerCase().includes(termino)
     );
   }, [tickets, busqueda]);
 
@@ -227,15 +227,13 @@ function ContenidoTicketsCompra() {
     setError("");
     setExito("");
 
-    const numero = Number(formulario.numero_ticket);
+    const numero = formulario.numero_ticket.trim().toUpperCase();
     const galones = Number(formulario.cantidad_galones);
 
-    if (
-      !Number.isInteger(numero) ||
-      numero <= 0 ||
-      numero > 2147483647
-    ) {
-      setError("Ingresa un número de ticket entero y positivo.");
+    if (!/^[A-Z0-9-]{1,30}$/.test(numero)) {
+      setError(
+        "Ingresa un código de ticket válido de hasta 30 caracteres. Solo se permiten letras, números y guiones."
+      );
       return;
     }
 
@@ -798,10 +796,8 @@ function ContenidoTicketsCompra() {
                 </label>
                 <input
                   id="numero_ticket"
-                  type="number"
-                  min="1"
-                  max="2147483647"
-                  step="1"
+                  type="text"
+                  maxLength={30}
                   required
                   value={formulario.numero_ticket}
                   onChange={(event) =>
@@ -810,7 +806,7 @@ function ContenidoTicketsCompra() {
                       numero_ticket: event.target.value,
                     }))
                   }
-                  placeholder="Ej. 1250"
+                  placeholder="Ej. TI-001"
                   className="campo w-full"
                 />
               </div>

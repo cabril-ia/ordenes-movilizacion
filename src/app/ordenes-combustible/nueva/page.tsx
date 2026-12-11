@@ -34,6 +34,13 @@ type Vehiculo = {
   registro: string;
   marca: string | null;
   tipo_vehiculo_id: string | null;
+  conductor_responsable_id: string | null;
+  conductor_responsable: {
+    id: string;
+    cedula: string;
+    nombre: string;
+    activo: boolean;
+  } | null;
   tipos_vehiculo: TipoVehiculo | TipoVehiculo[] | null;
   activo: boolean;
 };
@@ -46,7 +53,7 @@ type CompraCombustible = {
 
 type TicketCombustible = {
   id: string;
-  numero_ticket: number;
+  numero_ticket: string;
   cantidad_galones: number;
   activo: boolean;
   estado_ticket: "disponible" | "reservado" | "utilizado";
@@ -291,8 +298,11 @@ export default function NuevaOrdenCombustiblePage() {
               ticket.activo &&
               ticket.estado_ticket === "disponible"
           )
-          .sort(
-            (a, b) => a.numero_ticket - b.numero_ticket
+          .sort((a, b) =>
+            a.numero_ticket.localeCompare(b.numero_ticket, "es", {
+              numeric: true,
+              sensitivity: "base",
+            })
           )
       );
     } catch (err) {
@@ -322,6 +332,15 @@ export default function NuevaOrdenCombustiblePage() {
 
   function manejarCambioVehiculo(nuevoVehiculoId: string) {
     setVehiculoId(nuevoVehiculoId);
+
+    const vehiculo = vehiculos.find(
+      (item) => item.id === nuevoVehiculoId
+    );
+
+    setConductorResponsableId(
+      vehiculo?.conductor_responsable_id ?? ""
+    );
+
     setError("");
   }
 
@@ -333,13 +352,16 @@ export default function NuevaOrdenCombustiblePage() {
       !compraCombustibleId ||
       !ticketCombustibleId ||
       !ticketSeleccionado ||
+      !vehiculoId ||
+      !vehiculoSeleccionado?.conductor_responsable_id ||
       !conductorResponsableId ||
       !conductorTanqueoId ||
-      !vehiculoId ||
       kilometraje === "" ||
       galonesTanque === ""
     ) {
-      setError("Completa todos los campos obligatorios.");
+      setError(
+        "Completa todos los campos obligatorios y verifica que el vehículo tenga un conductor responsable asignado."
+      );
       return;
     }
 
@@ -478,61 +500,6 @@ export default function NuevaOrdenCombustiblePage() {
           <form onSubmit={manejarEnvio} className="space-y-4">
             <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
-                <UserRound className="text-teal-700" size={17} />
-                <h2 className="text-sm font-semibold text-slate-800">
-                  Conductores responsables
-                </h2>
-              </div>
-
-              <div className="grid gap-3 md:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Conductor responsable del vehículo *
-                  </label>
-                  <select
-                    value={conductorResponsableId}
-                    onChange={(e) => setConductorResponsableId(e.target.value)}
-                    required
-                    className="campo w-full"
-                  >
-                    <option value="">Selecciona el conductor responsable</option>
-                    {conductores.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.nombre} — {item.cedula}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Conductor de tanqueo del vehículo *
-                  </label>
-                  <select
-                    value={conductorTanqueoId}
-                    onChange={(e) => setConductorTanqueoId(e.target.value)}
-                    required
-                    className="campo w-full"
-                  >
-                    <option value="">Selecciona el conductor de tanqueo</option>
-                    {conductores.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.nombre} — {item.cedula}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {conductores.length === 0 && (
-                  <p className="text-xs text-amber-700 md:col-span-2">
-                    No hay conductores activos.
-                  </p>
-                )}
-              </div>
-            </section>
-
-            <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
                 <Truck className="text-teal-700" size={17} />
                 <h2 className="text-sm font-semibold text-slate-800">
                   Información del vehículo
@@ -614,13 +581,71 @@ export default function NuevaOrdenCombustiblePage() {
 
             <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
+                <UserRound className="text-teal-700" size={17} />
+                <h2 className="text-sm font-semibold text-slate-800">
+                  Conductores responsables
+                </h2>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Conductor responsable del vehículo *
+                  </label>
+                  <input
+                    type="text"
+                    value={
+                      vehiculoSeleccionado?.conductor_responsable
+                        ? `${vehiculoSeleccionado.conductor_responsable.nombre} — ${vehiculoSeleccionado.conductor_responsable.cedula}`
+                        : ""
+                    }
+                    readOnly
+                    placeholder="Selecciona primero un vehículo"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-700 outline-none"
+                  />
+                  {vehiculoId && !conductorResponsableId && (
+                    <p className="mt-1 text-xs text-amber-700">
+                      Este vehículo no tiene un conductor responsable asignado.
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Conductor de tanqueo del vehículo *
+                  </label>
+                  <select
+                    value={conductorTanqueoId}
+                    onChange={(e) => setConductorTanqueoId(e.target.value)}
+                    required
+                    className="campo w-full"
+                  >
+                    <option value="">Selecciona el conductor de tanqueo</option>
+                    {conductores.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.nombre} — {item.cedula}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {conductores.length === 0 && (
+                  <p className="text-xs text-amber-700 md:col-span-2">
+                    No hay conductores activos.
+                  </p>
+                )}
+              </div>
+            </section>
+
+            <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
                 <Fuel className="text-teal-700" size={17} />
                 <h2 className="text-sm font-semibold text-slate-800">
                   Datos de combustible
                 </h2>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-1">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-700">
                     Kilometraje *
@@ -636,42 +661,6 @@ export default function NuevaOrdenCombustiblePage() {
                     }}
                     required
                     placeholder="Ej. 125430"
-                    className="campo w-full"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Cantidad de galones *
-                  </label>
-                  <input
-                    type="number"
-                    value={cantidadGalones}
-                    readOnly
-                    placeholder="Se completa al seleccionar un ticket"
-                    className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-semibold text-teal-800 outline-none"
-                  />
-
-                  {ticketSeleccionado && (
-                    <p className="mt-1 text-xs text-teal-700">
-                      Cantidad obtenida del ticket{" "}
-                      {ticketSeleccionado.numero_ticket}.
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Galones de combustible en el tanque *
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={galonesTanque}
-                    onChange={(e) => setGalonesTanque(e.target.value)}
-                    required
-                    placeholder="Ej. 5.00"
                     className="campo w-full"
                   />
                 </div>
@@ -792,6 +781,53 @@ export default function NuevaOrdenCombustiblePage() {
                 )}
                 cargando={cargandoTickets}
               />
+            </section>
+
+            <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
+                <Fuel className="text-teal-700" size={17} />
+                <h2 className="text-sm font-semibold text-slate-800">
+                  Cantidad de galones
+                </h2>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Cantidad de galones *
+                  </label>
+                  <input
+                    type="number"
+                    value={cantidadGalones}
+                    readOnly
+                    placeholder="Se completa al seleccionar un ticket"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-semibold text-teal-800 outline-none"
+                  />
+
+                  {ticketSeleccionado && (
+                    <p className="mt-1 text-xs text-teal-700">
+                      Cantidad obtenida del ticket{" "}
+                      {ticketSeleccionado.numero_ticket}.
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Galones de combustible en el tanque *
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={galonesTanque}
+                    onChange={(e) => setGalonesTanque(e.target.value)}
+                    required
+                    placeholder="Ej. 5.00"
+                    className="campo w-full"
+                  />
+                </div>
+              </div>
             </section>
 
             <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">

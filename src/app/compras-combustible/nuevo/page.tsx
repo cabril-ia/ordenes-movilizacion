@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
@@ -74,12 +73,14 @@ export default function NuevaCompraCombustiblePage() {
       }
 
       for (const ticket of tickets) {
+        const numeroTicket = ticket.numero_ticket.trim();
+
         if (
-          !/^[1-9]\d*$/.test(ticket.numero_ticket.trim()) ||
-          Number(ticket.numero_ticket) > 2147483647
+          !/^[A-Z0-9-]+$/i.test(numeroTicket) ||
+          numeroTicket.length > 30
         ) {
           throw new Error(
-            "Todos los tickets deben tener un número entero positivo válido."
+            "Todos los tickets deben tener un código válido de hasta 30 caracteres. Solo se permiten letras, números y guiones."
           );
         }
 
@@ -99,12 +100,12 @@ export default function NuevaCompraCombustiblePage() {
       }
 
       const numeros = tickets.map((ticket) =>
-        Number(ticket.numero_ticket)
+        ticket.numero_ticket.trim().toUpperCase()
       );
 
       if (new Set(numeros).size !== numeros.length) {
         throw new Error(
-          "No puedes registrar números de ticket duplicados."
+          "No puedes registrar códigos de ticket duplicados."
         );
       }
 
@@ -116,7 +117,7 @@ export default function NuevaCompraCombustiblePage() {
         body: JSON.stringify({
           numero_compra: numero,
           tickets: tickets.map((ticket) => ({
-            numero_ticket: Number(ticket.numero_ticket),
+            numero_ticket: ticket.numero_ticket.trim().toUpperCase(),
             cantidad_galones: Number(ticket.cantidad_galones),
           })),
         }),
@@ -294,11 +295,8 @@ export default function NuevaCompraCombustiblePage() {
 
                         <input
                           id={`numero-ticket-${ticket.id}`}
-                          type="number"
-                          min="1"
-                          max="2147483647"
-                          step="1"
-                          inputMode="numeric"
+                          type="text"
+                          maxLength={30}
                           value={ticket.numero_ticket}
                           onChange={(e) =>
                             actualizarTicket(
@@ -307,7 +305,7 @@ export default function NuevaCompraCombustiblePage() {
                               e.target.value
                             )
                           }
-                          placeholder="Ej. 1001"
+                          placeholder="Ej. TI-001"
                           required
                           className="campo w-full"
                         />

@@ -7,11 +7,16 @@ import { createClient } from "@/lib/supabase/server";
 // =====================================================
 
 const ticketSchema = z.object({
-  numero_ticket: z.coerce
-    .number()
-    .int("El número de ticket debe ser un número entero.")
-    .min(1, "El número de ticket debe ser mayor que cero.")
-    .max(2147483647, "El número de ticket supera el límite permitido."),
+  numero_ticket: z
+    .string()
+    .trim()
+    .min(1, "El número de ticket es obligatorio.")
+    .max(30, "El número de ticket no puede superar 30 caracteres.")
+    .regex(
+      /^[A-Z0-9-]+$/i,
+      "El número de ticket solo puede contener letras, números y guiones."
+    )
+    .transform((valor) => valor.toUpperCase()),
 
   cantidad_galones: z.coerce
     .number()
@@ -241,7 +246,9 @@ export async function POST(request: Request) {
     const { numero_compra, tickets } = validacion.data;
 
     // Evitar números de ticket repetidos en la misma solicitud.
-    const numerosTickets = tickets.map((ticket) => ticket.numero_ticket);
+    const numerosTickets = tickets.map((ticket) =>
+      ticket.numero_ticket.toUpperCase()
+    );
 
     if (new Set(numerosTickets).size !== numerosTickets.length) {
       return NextResponse.json(
