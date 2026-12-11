@@ -191,7 +191,7 @@ export default function NuevaRutaPage() {
                   maxLength={150}
                   required
                   disabled={guardando}
-                  className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
+                  className="campo w-full pl-10 pr-4"
                 />
               </div>
 
@@ -225,7 +225,7 @@ export default function NuevaRutaPage() {
                   step="0.01"
                   required
                   disabled={guardando}
-                  className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-12 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
+                  className="campo w-full pl-10 pr-12"
                 />
                 <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-400">
                   km
@@ -256,7 +256,7 @@ export default function NuevaRutaPage() {
           <div className="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50 px-6 py-5 sm:flex-row sm:justify-end sm:px-8">
             <Link
               href="/rutas"
-              className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
+              className="btn btn-secundario"
             >
               Cancelar
             </Link>
@@ -264,7 +264,7 @@ export default function NuevaRutaPage() {
             <button
               type="submit"
               disabled={guardando}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn btn-primario"
             >
               {guardando ? (
                 <>

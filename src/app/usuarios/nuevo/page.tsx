@@ -164,19 +164,24 @@ export default function NuevoUsuarioPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 p-4 md:p-6">
-      <div className="mx-auto max-w-4xl space-y-4">
+    <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-4xl space-y-6">
         <Breadcrumbs />
 
-        {/* Encabezado compacto */}
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-xl font-bold text-slate-800 md:text-2xl">
-              Registrar nuevo usuario
-            </h1>
-            <p className="text-xs text-slate-500">
-              Crea una cuenta y configura sus permisos de acceso.
-            </p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+              <UserPlus size={25} />
+            </div>
+
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900">
+                Nuevo usuario
+              </h1>
+              <p className="text-sm text-slate-500">
+                Crea una cuenta y configura sus permisos de acceso.
+              </p>
+            </div>
           </div>
         </div>
 
@@ -219,7 +224,7 @@ export default function NuevoUsuarioPage() {
                     maxLength={100}
                     required
                     disabled={cargando}
-                    className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
+                    className="campo w-full pl-9 pr-3"
                   />
                 </div>
               </div>
@@ -243,7 +248,7 @@ export default function NuevoUsuarioPage() {
                     maxLength={254}
                     required
                     disabled={cargando}
-                    className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
+                    className="campo w-full pl-9 pr-3"
                   />
                 </div>
               </div>
@@ -278,7 +283,7 @@ export default function NuevoUsuarioPage() {
                       autoComplete="new-password"
                       required
                       disabled={cargando}
-                      className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-3 pr-10 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
+                      className="campo w-full pl-3 pr-10"
                     />
 
                     <button
@@ -315,7 +320,7 @@ export default function NuevoUsuarioPage() {
                     autoComplete="new-password"
                     required
                     disabled={cargando}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
+                    className="campo w-full"
                   />
                 </div>
               </div>
@@ -338,7 +343,7 @@ export default function NuevoUsuarioPage() {
                     value={rol}
                     onChange={(e) => setRol(e.target.value as Rol)}
                     disabled={cargando}
-                    className="w-full appearance-none rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
+                    className="campo w-full appearance-none pl-9 pr-3"
                   >
                     <option value="operador">Operador</option>
                     <option value="administrador">Administrador</option>
@@ -358,7 +363,7 @@ export default function NuevoUsuarioPage() {
                   </p>
                 ) : (
                   <p className="mt-0.5 text-xs text-slate-600">
-                    Crea y consulta sus órdenes; corrige borradores y órdenes
+                    Crea y consulta sus órdenes; corrige sus órdenes
                     rechazadas.
                   </p>
                 )}
@@ -400,7 +405,7 @@ export default function NuevoUsuarioPage() {
               <button
                 type="submit"
                 disabled={cargando}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-600 px-5 py-2 text-xs font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="btn btn-primario btn-sm"
               >
                 {cargando ? (
                   <>

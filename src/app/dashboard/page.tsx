@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import {
   AlertCircle,
+  BarChart3,
   CheckCircle2,
   Clock3,
   ClipboardList,
@@ -306,7 +307,7 @@ function Tarjeta({
 }) {
   return (
     <section
-      className={`break-inside-avoid rounded-xl border border-slate-200 bg-white p-5 shadow-sm md:p-6 ${className}`}
+      className={`break-inside-avoid rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6 ${className}`}
     >
       <div className="mb-5">
         <h2 className="text-base font-bold text-slate-800">{titulo}</h2>
@@ -723,35 +724,40 @@ export default function DashboardPage() {
     : [];
 
   const estilosSelect =
-    "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100";
+    "campo w-full";
 
   const rangoInvalido =
     periodo?.tipo === "fechas" &&
     (!periodo.desde || !periodo.hasta || periodo.desde > periodo.hasta);
 
   return (
-    <main className="min-h-[calc(100vh-4rem)] bg-slate-50">
-      <div className="border-b border-slate-200 bg-white px-5 pt-5 md:px-10">
-        <Breadcrumbs />
-      </div>
+    <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-6">
+      <Breadcrumbs />
 
       {/* Encabezado */}
-      <header className="flex flex-col justify-between gap-3 px-5 pb-4 pt-6 sm:flex-row sm:items-end md:px-8">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">
-            Dashboard de estadísticas
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {textoPeriodo
-              ? `Indicadores de movilización · ${textoPeriodo}`
-              : "Indicadores y análisis de las órdenes de movilización"}
-          </p>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700 print:hidden">
+            <BarChart3 size={25} />
+          </div>
+
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">
+              Dashboard de estadísticas
+            </h1>
+            <p className="text-sm text-slate-500">
+              {textoPeriodo
+                ? `Indicadores de movilización · ${textoPeriodo}`
+                : "Indicadores y análisis de las órdenes de movilización"}
+            </p>
+          </div>
         </div>
 
         <button
           type="button"
           onClick={() => window.print()}
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 print:hidden"
+          className="btn btn-secundario print:hidden"
         >
           <Printer size={17} />
           Imprimir / PDF
@@ -759,7 +765,7 @@ export default function DashboardPage() {
       </header>
 
       {/* Filtros (se aplican solos) */}
-      <section className="sticky top-16 z-9 border-y border-slate-200 bg-white/95 px-5 py-3 backdrop-blur md:px-8 print:hidden">
+      <section className="sticky top-16 z-9 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-sm backdrop-blur print:hidden">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             {atajos.map((atajo) => {
@@ -778,7 +784,7 @@ export default function DashboardPage() {
                   aria-pressed={activo}
                   className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${
                     activo
-                      ? "border-teal-600 bg-teal-600 text-white"
+                      ? "border-teal-700 bg-teal-700 text-white"
                       : "border-slate-200 text-slate-600 hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700"
                   }`}
                 >
@@ -904,11 +910,11 @@ export default function DashboardPage() {
         )}
       </section>
 
-      <div className="space-y-6 p-5 md:p-8">
+      <div className="space-y-6">
         {/* Indicadores */}
         <section aria-label="Resumen" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {resumen.error ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:col-span-2 xl:col-span-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:col-span-2 xl:col-span-4">
               <ErrorCaja mensaje={resumen.error} onReintentar={reintentar} />
             </div>
           ) : resumen.loading ? (
@@ -922,7 +928,7 @@ export default function DashboardPage() {
               return (
                 <div
                   key={tarjeta.titulo}
-                  className="break-inside-avoid rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                  className="break-inside-avoid rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-sm font-medium text-slate-500">
@@ -1236,6 +1242,7 @@ export default function DashboardPage() {
           <br />
           Ministerio de Infraestructura y Tecnología
         </footer>
+      </div>
       </div>
     </main>
   );

@@ -13,7 +13,6 @@ import {
   Clock3,
   XCircle,
   Ban,
-  FileText,
   ArrowLeft,
   AlertCircle,
   Fuel,
@@ -23,7 +22,6 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 
 type EstadoOrden =
-  | "borrador"
   | "pendiente"
   | "aprobada"
   | "rechazada"
@@ -59,7 +57,7 @@ type EstadoCombustible = "pendiente" | "aprobada" | "rechazada" | "anulada";
 type OrdenCombustibleReporte = {
   id: string;
   numero_solicitud: number | string;
-  numero_orden_combustible: string | null;
+  numero_compra: string | null;
   numero_ticket: string | null;
   fecha: string;
   tarjeta: string | null;
@@ -79,25 +77,21 @@ type RespuestaReporteCombustible = {
 };
 
 const estados = {
-  borrador: {
-    label: "Borrador",
-    color: "bg-gray-100 text-gray-700",
-  },
   pendiente: {
     label: "Pendiente",
-    color: "bg-amber-100 text-amber-700",
+    color: "bg-amber-50 text-amber-700",
   },
   aprobada: {
     label: "Aprobada",
-    color: "bg-emerald-100 text-emerald-700",
+    color: "bg-emerald-50 text-emerald-700",
   },
   rechazada: {
     label: "Rechazada",
-    color: "bg-red-100 text-red-700",
+    color: "bg-red-50 text-red-700",
   },
   anulada: {
     label: "Anulada",
-    color: "bg-slate-200 text-slate-700",
+    color: "bg-slate-200 text-slate-600",
   },
 };
 
@@ -302,7 +296,7 @@ export default function ReportesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <Breadcrumbs />
         {/* ENCABEZADO */}
@@ -310,17 +304,17 @@ export default function ReportesPage() {
           <div>
 
             <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-teal-100 p-3 text-teal-700">
-                <FileSpreadsheet className="h-7 w-7" />
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+                <FileSpreadsheet size={25} />
               </div>
 
               <div>
-                <h1 className="text-2xl font-bold text-slate-800 sm:text-3xl">
+                <h1 className="text-2xl font-bold text-slate-900">
                   {esCombustible
                     ? "Reportes de combustible"
                     : "Reportes de movilización"}
                 </h1>
-                <p className="mt-1 text-sm text-slate-500">
+                <p className="text-sm text-slate-500">
                   {esCombustible
                     ? "Consulta y exportación de órdenes de combustible por período."
                     : "Consulta y exportación de órdenes por período."}
@@ -386,7 +380,7 @@ export default function ReportesPage() {
                 type="date"
                 value={fechaDesde}
                 onChange={(e) => setFechaDesde(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                className="campo w-full"
                 required
               />
             </div>
@@ -404,7 +398,7 @@ export default function ReportesPage() {
                 value={fechaHasta}
                 onChange={(e) => setFechaHasta(e.target.value)}
                 min={fechaDesde || undefined}
-                className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                className="campo w-full"
                 required
               />
             </div>
@@ -412,7 +406,7 @@ export default function ReportesPage() {
             <button
               type="submit"
               disabled={buscando}
-              className="flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn btn-primario"
             >
               {buscando ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
@@ -454,7 +448,7 @@ export default function ReportesPage() {
               type="button"
               onClick={exportarExcel}
               disabled={buscando}
-              className="flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn btn-primario"
             >
               {buscando ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
@@ -469,7 +463,7 @@ export default function ReportesPage() {
         {/* RESULTADOS DE MOVILIZACIÓN */}
         {!esCombustible && reporte && (
           <>
-            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="flex items-center justify-between">
                   <p className="text-sm text-slate-500">Total de órdenes</p>
@@ -520,15 +514,6 @@ export default function ReportesPage() {
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm text-slate-500">Borradores</p>
-                  <FileText className="h-5 w-5 text-gray-500" />
-                </div>
-                <p className="mt-3 text-3xl font-bold text-gray-700">
-                  {cantidadPorEstado("borrador")}
-                </p>
-              </div>
             </section>
 
             {/* TABLA */}
@@ -561,15 +546,15 @@ export default function ReportesPage() {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-225 text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                  <table className="tabla min-w-225">
+                    <thead>
                       <tr>
-                        <th className="px-5 py-4 font-semibold">N.º orden</th>
-                        <th className="px-5 py-4 font-semibold">Fecha</th>
-                        <th className="px-5 py-4 font-semibold">Conductor</th>
-                        <th className="px-5 py-4 font-semibold">Placa</th>
-                        <th className="px-5 py-4 font-semibold">Destino</th>
-                        <th className="px-5 py-4 font-semibold">Estado</th>
+                        <th>N.º orden</th>
+                        <th>Fecha</th>
+                        <th>Conductor</th>
+                        <th>Placa</th>
+                        <th>Destino</th>
+                        <th>Estado</th>
                       </tr>
                     </thead>
 
@@ -582,26 +567,26 @@ export default function ReportesPage() {
                             key={orden.id}
                             className="transition hover:bg-slate-50"
                           >
-                            <td className="whitespace-nowrap px-5 py-4 font-semibold text-slate-800">
+                            <td className="whitespace-nowrap font-semibold text-slate-800">
                               {orden.numero_orden}
                             </td>
-                            <td className="whitespace-nowrap px-5 py-4 text-slate-600">
+                            <td className="whitespace-nowrap text-slate-600">
                               {orden.fecha}
                             </td>
-                            <td className="px-5 py-4 text-slate-700">
+                            <td className="text-slate-700">
                               {orden.nombre_conductor || "—"}
                             </td>
-                            <td className="whitespace-nowrap px-5 py-4 font-medium text-slate-700">
+                            <td className="whitespace-nowrap font-medium text-slate-700">
                               {orden.placa_vehiculo || "—"}
                             </td>
-                            <td className="max-w-xs px-5 py-4 text-slate-600">
+                            <td className="max-w-xs text-slate-600">
                               <span className="line-clamp-2">
                                 {orden.destino || orden.nombre_ruta || "—"}
                               </span>
                             </td>
-                            <td className="whitespace-nowrap px-5 py-4">
+                            <td className="whitespace-nowrap">
                               <span
-                                className={`rounded-full px-3 py-1 text-xs font-semibold ${estado.color}`}
+                                className={`badge ${estado.color}`}
                               >
                                 {estado.label}
                               </span>
@@ -714,16 +699,16 @@ export default function ReportesPage() {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-225 text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                  <table className="tabla min-w-225">
+                    <thead>
                       <tr>
-                        <th className="px-5 py-4 font-semibold">N.º solicitud</th>
-                        <th className="px-5 py-4 font-semibold">Fecha</th>
-                        <th className="px-5 py-4 font-semibold">Orden / Ticket</th>
-                        <th className="px-5 py-4 font-semibold">Conductor tanqueo</th>
-                        <th className="px-5 py-4 font-semibold">Placa</th>
-                        <th className="px-5 py-4 font-semibold">Galones</th>
-                        <th className="px-5 py-4 font-semibold">Estado</th>
+                        <th>N.º solicitud</th>
+                        <th>Fecha</th>
+                        <th>Orden / Ticket</th>
+                        <th>Conductor tanqueo</th>
+                        <th>Placa</th>
+                        <th>Galones</th>
+                        <th>Estado</th>
                       </tr>
                     </thead>
 
@@ -736,30 +721,30 @@ export default function ReportesPage() {
                             key={orden.id}
                             className="transition hover:bg-slate-50"
                           >
-                            <td className="whitespace-nowrap px-5 py-4 font-semibold text-slate-800">
+                            <td className="whitespace-nowrap font-semibold text-slate-800">
                               {orden.numero_solicitud}
                             </td>
-                            <td className="whitespace-nowrap px-5 py-4 text-slate-600">
+                            <td className="whitespace-nowrap text-slate-600">
                               {orden.fecha}
                             </td>
-                            <td className="whitespace-nowrap px-5 py-4 text-slate-600">
-                              {orden.numero_orden_combustible || "—"}
+                            <td className="whitespace-nowrap text-slate-600">
+                              {orden.numero_compra || "—"}
                               <span className="block text-xs text-slate-400">
                                 Ticket: {orden.numero_ticket || "—"}
                               </span>
                             </td>
-                            <td className="px-5 py-4 text-slate-700">
+                            <td className="text-slate-700">
                               {orden.nombre_conductor_tanqueo || "—"}
                             </td>
-                            <td className="whitespace-nowrap px-5 py-4 font-medium text-slate-700">
+                            <td className="whitespace-nowrap font-medium text-slate-700">
                               {orden.placa || "—"}
                             </td>
-                            <td className="whitespace-nowrap px-5 py-4 font-semibold text-teal-700">
+                            <td className="whitespace-nowrap font-semibold text-teal-700">
                               {formatoGalones(orden.cantidad_galones)}
                             </td>
-                            <td className="whitespace-nowrap px-5 py-4">
+                            <td className="whitespace-nowrap">
                               <span
-                                className={`rounded-full px-3 py-1 text-xs font-semibold ${estado.color}`}
+                                className={`badge ${estado.color}`}
                               >
                                 {estado.label}
                               </span>

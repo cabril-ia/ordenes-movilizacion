@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { useConfirmar } from "@/components/ConfirmDialog";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -17,8 +18,6 @@ import {
   Gauge,
   CheckCircle2,
   XCircle,
-  AlertCircle,
-  ArrowLeft,
 } from "lucide-react";
 
 type Ruta = {
@@ -38,7 +37,7 @@ export default function RutasPage() {
   const [rutas, setRutas] = useState<Ruta[]>([]);
   const [rol, setRol] = useState<Rol | null>(null);
   const [busqueda, setBusqueda] = useState("");
-  const [filtroEstado, setFiltroEstado] = useState("todas");
+  const [filtroEstado, setFiltroEstado] = useState("activas");
   const [cargando, setCargando] = useState(true);
   const [procesandoId, setProcesandoId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -134,10 +133,12 @@ export default function RutasPage() {
     [rutas]
   );
 
+  const pedirConfirmacion = useConfirmar();
+
   async function cambiarEstado(ruta: Ruta) {
     const nuevoEstado = !ruta.activo;
 
-    const confirmado = window.confirm(
+    const confirmado = await pedirConfirmacion(
       nuevoEstado
         ? `¿Deseas activar la ruta "${ruta.nombre}"?`
         : `¿Deseas desactivar la ruta "${ruta.nombre}"?`
@@ -190,89 +191,107 @@ export default function RutasPage() {
     );
   }
 
+  const resumen = [
+    {
+      titulo: "Total de rutas",
+      valor: estadisticas.total,
+      icono: Route,
+      color: "text-teal-600",
+    },
+    {
+      titulo: "Rutas activas",
+      valor: estadisticas.activas,
+      icono: CheckCircle2,
+      color: "text-emerald-600",
+    },
+    {
+      titulo: "Rutas inactivas",
+      valor: estadisticas.inactivas,
+      icono: XCircle,
+      color: "text-slate-400",
+    },
+  ];
+
+  const claseAccion =
+    "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700";
+
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <Breadcrumbs />
+
+        {/* ENCABEZADO */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+              <Route size={25} />
+            </div>
 
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
-                <Route size={25} />
-              </div>
-
-              <div>
-                <h1 className="text-2xl font-bold text-slate-900">
-                  Gestión de rutas
-                </h1>
-                <p className="text-sm text-slate-500">
-                  Administra los destinos y sus kilómetros de recorrido.
-                </p>
-              </div>
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900">
+                Rutas
+              </h1>
+              <p className="text-sm text-slate-500">
+                Administra los destinos y sus kilómetros de recorrido.
+              </p>
             </div>
           </div>
 
           {rol === "administrador" && (
-            <Link
-              href="/rutas/nueva"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700"
-            >
-              <Plus size={18} />
-              Nueva ruta
-            </Link>
+            <Link href="/rutas/nueva" className="btn btn-primario">
+            <Plus size={18} />
+            Nueva ruta
+          </Link>
           )}
         </div>
 
+        {/* MENSAJES */}
         {error && (
-          <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            <AlertCircle size={19} className="mt-0.5 shrink-0" />
-            <p>{error}</p>
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <div className="flex items-start gap-3">
+              <XCircle size={19} className="mt-0.5 shrink-0" />
+              <p>{error}</p>
+            </div>
           </div>
         )}
 
         {mensaje && (
-          <div className="flex items-start gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-800">
-            <CheckCircle2 size={19} className="mt-0.5 shrink-0" />
-            <p>{mensaje}</p>
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 size={19} className="mt-0.5 shrink-0" />
+              <p>{mensaje}</p>
+            </div>
           </div>
         )}
 
+        {/* RESUMEN */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-slate-500">Total de rutas</p>
-              <Route className="text-slate-400" size={21} />
-            </div>
-            <p className="mt-3 text-3xl font-bold text-slate-900">
-              {estadisticas.total}
-            </p>
-          </div>
+          {resumen.map((tarjeta) => {
+            const Icono = tarjeta.icono;
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-slate-500">Rutas activas</p>
-              <CheckCircle2 className="text-teal-600" size={21} />
-            </div>
-            <p className="mt-3 text-3xl font-bold text-teal-700">
-              {estadisticas.activas}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-slate-500">Rutas inactivas</p>
-              <XCircle className="text-slate-400" size={21} />
-            </div>
-            <p className="mt-3 text-3xl font-bold text-slate-500">
-              {estadisticas.inactivas}
-            </p>
-          </div>
+            return (
+              <div
+                key={tarjeta.titulo}
+                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium text-slate-500">
+                    {tarjeta.titulo}
+                  </p>
+                  <Icono className={`shrink-0 ${tarjeta.color}`} size={21} />
+                </div>
+                <p className="mt-3 text-3xl font-bold text-slate-900">
+                  {cargando ? "—" : tarjeta.valor}
+                </p>
+              </div>
+            );
+          })}
         </div>
 
+        {/* LISTADO */}
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-200 p-5">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="font-semibold text-slate-900">
                   Rutas registradas
@@ -286,7 +305,7 @@ export default function RutasPage() {
                 type="button"
                 onClick={cargarRutas}
                 disabled={cargando}
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+                className="btn btn-secundario"
               >
                 <RefreshCw
                   size={16}
@@ -296,32 +315,53 @@ export default function RutasPage() {
               </button>
             </div>
 
-            <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-              <div className="relative flex-1">
-                <Search
-                  size={18}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-                <input
-                  type="text"
-                  value={busqueda}
-                  onChange={(e) => setBusqueda(e.target.value)}
-                  placeholder="Buscar ruta por nombre..."
-                  className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-                />
-              </div>
+            <div className="relative mt-5">
+              <Search
+                size={18}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                type="text"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Buscar ruta por nombre..."
+                className="campo w-full pl-10 pr-4"
+              />
+            </div>
 
-              <select
-                value={filtroEstado}
-                onChange={(e) => setFiltroEstado(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
-              >
-                <option value="todas">Todos los estados</option>
-                <option value="activas">Activas</option>
-                {rol === "administrador" && (
-                  <option value="inactivas">Inactivas</option>
-                )}
-              </select>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {[
+                { valor: "activas", etiqueta: "Activas", total: estadisticas.activas },
+                { valor: "inactivas", etiqueta: "Inactivas", total: estadisticas.inactivas },
+                { valor: "todas", etiqueta: "Todas", total: estadisticas.total },
+              ].map((opcion) => {
+                const activo = filtroEstado === opcion.valor;
+
+                return (
+                  <button
+                    key={opcion.valor}
+                    type="button"
+                    onClick={() => setFiltroEstado(opcion.valor as string)}
+                    aria-pressed={activo}
+                    className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
+                      activo
+                        ? "bg-teal-700 text-white"
+                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {opcion.etiqueta}
+                    <span
+                      className={`rounded-full px-1.5 text-xs ${
+                        activo
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      {opcion.total}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -333,30 +373,27 @@ export default function RutasPage() {
           ) : rutasFiltradas.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-5 py-16 text-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                <MapPin size={25} />
+                <Route size={25} />
               </div>
               <h3 className="mt-4 font-semibold text-slate-800">
                 No se encontraron rutas
               </h3>
               <p className="mt-1 text-sm text-slate-500">
-                {busqueda
-                  ? "Prueba con otro nombre o cambia los filtros."
-                  : "Todavía no hay rutas para mostrar."}
+                {busqueda || filtroEstado !== "todas"
+                  ? "Prueba con otra búsqueda o cambia el filtro."
+                  : "Todavía no hay rutas registradas."}
               </p>
             </div>
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-175 text-left">
-                  <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+                <table className="tabla min-w-150">
+                  <thead>
                     <tr>
-                      <th className="px-6 py-4 font-semibold">Ruta / destino</th>
-                      <th className="px-6 py-4 font-semibold">Kilómetros</th>
-                      <th className="px-6 py-4 font-semibold">Estado</th>
+                      <th>Ruta / destino</th>
+                      <th>Kilómetros</th>
                       {rol === "administrador" && (
-                        <th className="px-6 py-4 text-right font-semibold">
-                          Acciones
-                        </th>
+                        <th className="text-right">Acciones</th>
                       )}
                     </tr>
                   </thead>
@@ -367,53 +404,51 @@ export default function RutasPage() {
                         key={ruta.id}
                         className="transition hover:bg-slate-50/70"
                       >
-                        <td className="px-6 py-4">
+                        {/* RUTA */}
+                        <td>
                           <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
                               <MapPin size={19} />
                             </div>
-                            <div>
+                            <div className="min-w-0">
                               <p className="font-semibold text-slate-800">
                                 {ruta.nombre}
                               </p>
                               <p className="text-xs text-slate-400">
                                 ID: {ruta.id.slice(0, 8)}
                               </p>
+                              <span
+                                className={`badge mt-1 px-2 py-0.5 font-medium ${
+                                  ruta.activo
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : "bg-slate-100 text-slate-600"
+                                }`}
+                              >
+                                {ruta.activo ? "Activa" : "Inactiva"}
+                              </span>
                             </div>
                           </div>
                         </td>
 
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                        {/* KILÓMETROS */}
+                        <td>
+                          <div className="flex items-center gap-2 font-medium text-slate-800">
                             <Gauge size={17} className="text-slate-400" />
                             {Number(ruta.kilometros).toFixed(2)} km
                           </div>
-                          <p className="mt-1 text-xs text-slate-400">
+                          <p className="mt-0.5 text-xs text-slate-400">
                             Recorrido total (ida y vuelta)
                           </p>
                         </td>
 
-                        <td className="px-6 py-4">
-                          {ruta.activo ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700">
-                              <CheckCircle2 size={14} />
-                              Activa
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                              <XCircle size={14} />
-                              Inactiva
-                            </span>
-                          )}
-                        </td>
-
+                        {/* ACCIONES */}
                         {rol === "administrador" && (
-                          <td className="px-6 py-4">
+                          <td>
                             <div className="flex items-center justify-end gap-2">
                               <Link
                                 href={`/rutas/${ruta.id}/editar`}
                                 title="Editar ruta"
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+                                className={claseAccion}
                               >
                                 <Pencil size={16} />
                               </Link>
@@ -422,13 +457,11 @@ export default function RutasPage() {
                                 type="button"
                                 onClick={() => cambiarEstado(ruta)}
                                 disabled={procesandoId === ruta.id}
-                                title={
-                                  ruta.activo ? "Desactivar ruta" : "Activar ruta"
-                                }
-                                className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition disabled:opacity-50 ${
+                                title={ruta.activo ? "Desactivar ruta" : "Activar ruta"}
+                                className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-50 ${
                                   ruta.activo
-                                    ? "border-red-200 text-red-600 hover:bg-red-50"
-                                    : "border-teal-200 text-teal-700 hover:bg-teal-50"
+                                    ? "border-slate-200 text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                    : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
                                 }`}
                               >
                                 {procesandoId === ruta.id ? (
@@ -446,13 +479,16 @@ export default function RutasPage() {
                 </table>
               </div>
 
-              <div className="border-t border-slate-100 px-6 py-4 text-xs text-slate-500">
-                Mostrando {rutasFiltradas.length} de {rutas.length} rutas
+              <div className="flex flex-col gap-1 border-t border-slate-100 px-6 py-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+                <span>
+                  Mostrando {rutasFiltradas.length} de {rutas.length} rutas
+                </span>
               </div>
             </>
           )}
         </section>
       </div>
+
     </main>
   );
 }

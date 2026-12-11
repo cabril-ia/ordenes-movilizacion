@@ -1,4 +1,3 @@
-
 "use client";
 
 import { Fragment, Suspense, useCallback, useEffect, useState } from "react";
@@ -39,7 +38,7 @@ type EstadoOrden =
 type OrdenCombustible = {
   id: string;
   numero_solicitud: number | string;
-  numero_orden_combustible: string;
+  numero_compra: string;
   numero_ticket: string;
 
   conductor_responsable_id: string;
@@ -272,7 +271,7 @@ function FormatoOrdenImpresion({
       <div className="firmas-comb">
         <div>
           <div className="referencia-comb">
-            # ORDEN DE COMBUSTIBLE: {orden.numero_orden_combustible || "—"}
+            # COMPRA DE COMBUSTIBLE: {orden.numero_compra || "—"}
           </div>
           <div className="linea-firma" />
           <div className="nombre-firma">{orden.nombre_conductor_tanqueo}</div>
@@ -535,7 +534,7 @@ function ContenidoDetalleOrdenCombustible() {
 
           <Link
             href="/ordenes-combustible"
-            className="mt-5 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            className="btn btn-secundario btn-sm mt-5"
           >
             <ArrowLeft size={15} />
             Volver a órdenes
@@ -727,16 +726,16 @@ function ContenidoDetalleOrdenCombustible() {
         </div>
       </div>
 
-      <div className="no-imprimir min-h-screen bg-slate-50 p-3 md:p-6">
-        <div className="mx-auto max-w-7xl space-y-4">
+      <div className="no-imprimir min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl space-y-5">
           <Breadcrumbs />
 
-          {/* ENCABEZADO COMPACTO */}
-          <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          {/* ENCABEZADO */}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <span className="rounded-lg bg-teal-100 p-2 text-teal-700">
-                <Fuel size={20} />
-              </span>
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+                <Fuel size={25} />
+              </div>
 
               <div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -745,7 +744,7 @@ function ContenidoDetalleOrdenCombustible() {
                     {orden.numero_solicitud}
                   </h1>
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-xs font-semibold ${estado.clases}`}
+                    className={`badge ${estado.clases}`}
                   >
                     <IconoEstado size={14} />
                     {estado.etiqueta}
@@ -760,7 +759,7 @@ function ContenidoDetalleOrdenCombustible() {
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href="/ordenes-combustible"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                className="btn btn-secundario btn-sm"
               >
                 <ArrowLeft size={15} />
                 Volver
@@ -774,7 +773,7 @@ function ContenidoDetalleOrdenCombustible() {
                     setAccionPendiente("anular");
                   }}
                   disabled={procesando}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="btn btn-peligro btn-sm"
                 >
                   <Ban size={15} />
                   Anular
@@ -784,7 +783,7 @@ function ContenidoDetalleOrdenCombustible() {
               <button
                 type="button"
                 onClick={imprimirOrden}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-800"
+                className="btn btn-primario btn-sm"
               >
                 <Printer size={15} />
                 Generar PDF
@@ -855,10 +854,10 @@ function ContenidoDetalleOrdenCombustible() {
 
                   <div>
                     <p className="text-[11px] font-medium uppercase text-slate-400">
-                      N.º de orden de combustible
+                      N.º de compra de combustible
                     </p>
                     <p className="text-sm font-bold text-slate-900">
-                      {orden.numero_orden_combustible || "—"}
+                      {orden.numero_compra || "—"}
                     </p>
                   </div>
 
@@ -1283,7 +1282,7 @@ function ContenidoDetalleOrdenCombustible() {
                 maxLength={1000}
                 placeholder="Escribe el motivo de la anulación..."
                 disabled={procesando}
-                className="w-full resize-none rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-100"
+                className="campo w-full resize-none"
               />
 
               <p className="mt-1 text-right text-xs text-slate-400">
@@ -1309,7 +1308,7 @@ function ContenidoDetalleOrdenCombustible() {
                   type="button"
                   onClick={ejecutarAccion}
                   disabled={procesando || motivo.trim().length < 3}
-                  className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="btn btn-peligro"
                 >
                   {procesando ? (
                     <>

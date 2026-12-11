@@ -285,7 +285,6 @@ export async function GET(request: Request) {
           pendiente: "FFFEF3C7",
           rechazada: "FFFEE2E2",
           anulada: "FFE2E8F0",
-          borrador: "FFF3F4F6",
         };
 
         celdaEstado.fill = {
@@ -333,7 +332,6 @@ export async function GET(request: Request) {
       resumen.addRow(["Estado", "Cantidad"]);
 
       const conteoEstados = [
-        "borrador",
         "pendiente",
         "aprobada",
         "rechazada",

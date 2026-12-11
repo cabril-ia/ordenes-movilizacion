@@ -92,8 +92,6 @@ export async function GET(request: Request) {
       .select(`
         id,
         numero_solicitud,
-        numero_orden_combustible,
-        numero_ticket,
         fecha,
         tarjeta,
         nombre_conductor_responsable,
@@ -103,13 +101,19 @@ export async function GET(request: Request) {
         nombre_tipo_vehiculo,
         marca,
         kilometraje,
-        cantidad_galones,
         galones_tanque,
         estado,
         motivo_rechazo,
         motivo_anulacion,
         aprobado_at,
-        created_at
+        created_at,
+        compra:compras_combustible (
+          numero_compra
+        ),
+        ticket:tickets_combustible (
+          numero_ticket,
+          cantidad_galones
+        )
       `)
       .gte("fecha", fechaDesde)
       .lte("fecha", fechaHasta)
@@ -125,7 +129,22 @@ export async function GET(request: Request) {
       );
     }
 
-    const ordenes = data ?? [];
+    const ordenes = (data ?? []).map((orden) => {
+      const compra = Array.isArray(orden.compra)
+        ? orden.compra[0]
+        : orden.compra;
+
+      const ticket = Array.isArray(orden.ticket)
+        ? orden.ticket[0]
+        : orden.ticket;
+
+      return {
+        ...orden,
+        numero_compra: compra?.numero_compra ?? "",
+        numero_ticket: ticket?.numero_ticket ?? null,
+        cantidad_galones: ticket?.cantidad_galones ?? 0,
+      };
+    });
 
     // Los galones de órdenes anuladas o rechazadas no se suman
     // como consumo; sí se listan en el detalle.
@@ -187,7 +206,7 @@ export async function GET(request: Request) {
 
       const columnas = [
         { header: "N.º solicitud", key: "numero_solicitud", width: 14 },
-        { header: "N.º orden combustible", key: "numero_orden_combustible", width: 20 },
+        { header: "N.º compra combustible", key: "numero_compra", width: 20 },
         { header: "N.º ticket", key: "numero_ticket", width: 14 },
         { header: "Fecha", key: "fecha", width: 14 },
         { header: "Tarjeta", key: "tarjeta", width: 14 },
@@ -244,7 +263,7 @@ export async function GET(request: Request) {
       for (const orden of ordenes) {
         const fila = detalle.addRow([
           orden.numero_solicitud,
-          orden.numero_orden_combustible,
+          orden.numero_compra,
           orden.numero_ticket,
           orden.fecha,
           orden.tarjeta,

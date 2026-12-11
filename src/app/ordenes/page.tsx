@@ -9,7 +9,6 @@ import {
   RefreshCw,
   Pencil,
   Eye,
-  ClipboardList,
   CheckCircle2,
   Clock3,
   XCircle,
@@ -19,13 +18,13 @@ import {
   CalendarDays,
   MapPin,
   Trash2,
+  Ban,
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
 import Breadcrumbs from "@/components/Breadcrumbs";
 
 type EstadoOrden =
-  | "borrador"
   | "pendiente"
   | "aprobada"
   | "rechazada"
@@ -62,27 +61,10 @@ type Orden = {
 
 type Rol = "administrador" | "operador";
 
-const estados: {
-  valor: EstadoOrden | "todas";
-  etiqueta: string;
-}[] = [
-  { valor: "todas", etiqueta: "Todos los estados" },
-  { valor: "borrador", etiqueta: "Borrador" },
-  { valor: "pendiente", etiqueta: "Pendiente" },
-  { valor: "aprobada", etiqueta: "Aprobada" },
-  { valor: "rechazada", etiqueta: "Rechazada" },
-  { valor: "anulada", etiqueta: "Anulada" },
-];
-
 const aparienciaEstado: Record<
   EstadoOrden,
   { etiqueta: string; clases: string; punto: string }
 > = {
-  borrador: {
-    etiqueta: "Borrador",
-    clases: "bg-slate-100 text-slate-700",
-    punto: "bg-slate-500",
-  },
   pendiente: {
     etiqueta: "Pendiente",
     clases: "bg-amber-50 text-amber-700",
@@ -213,10 +195,6 @@ export default function OrdenesPage() {
 
   const totalOrdenes = ordenes.length;
 
-  const borradores = ordenes.filter(
-    (orden) => orden.estado === "borrador"
-  ).length;
-
   const pendientes = ordenes.filter(
     (orden) => orden.estado === "pendiente"
   ).length;
@@ -233,27 +211,6 @@ export default function OrdenesPage() {
     (orden) => orden.estado === "anulada"
   ).length;
 
-  function obtenerIniciales(nombre: string) {
-    const palabras = nombre.trim().split(/\s+/).filter(Boolean);
-
-    if (palabras.length === 0) return "--";
-
-    const primerNombre = palabras[0];
-
-    // En nombres de cuatro o más palabras se toma
-    // la primera palabra y el primer apellido (tercera palabra).
-    const primerApellido =
-      palabras.length >= 4 ? palabras[2] : palabras[1];
-
-    if (!primerApellido) {
-      return primerNombre.charAt(0).toUpperCase();
-    }
-
-    return (
-      primerNombre.charAt(0) + primerApellido.charAt(0)
-    ).toUpperCase();
-  }
-
   function formatoFecha(fecha: string) {
     const [anio, mes, dia] = fecha.split("-");
 
@@ -268,23 +225,14 @@ export default function OrdenesPage() {
   }
 
   function puedeEditar(orden: Orden) {
-    // El administrador puede editar borradores,
-    // órdenes pendientes y órdenes rechazadas.
+    // El administrador puede editar órdenes pendientes y rechazadas.
     if (rol === "administrador") {
-      return (
-        orden.estado === "borrador" ||
-        orden.estado === "pendiente" ||
-        orden.estado === "rechazada"
-      );
+      return orden.estado === "pendiente" || orden.estado === "rechazada";
     }
 
-    // El operador solamente puede editar sus propias
-    // órdenes en estado borrador o rechazado.
+    // El operador solamente puede editar sus propias órdenes rechazadas.
     if (rol === "operador") {
-      return (
-        orden.creado_por === usuarioId &&
-        (orden.estado === "borrador" || orden.estado === "rechazada")
-      );
+      return orden.creado_por === usuarioId && orden.estado === "rechazada";
     }
 
     return false;
@@ -345,34 +293,141 @@ export default function OrdenesPage() {
     }
   }
 
+  const filtros: {
+    valor: EstadoOrden | "todas";
+    etiqueta: string;
+    total: number;
+  }[] = [
+    { valor: "todas", etiqueta: "Todas", total: totalOrdenes },
+    { valor: "pendiente", etiqueta: "Pendientes", total: pendientes },
+    { valor: "aprobada", etiqueta: "Aprobadas", total: aprobadas },
+    { valor: "rechazada", etiqueta: "Rechazadas", total: rechazadas },
+    { valor: "anulada", etiqueta: "Anuladas", total: anuladas },
+  ];
+
+  const resumen = [
+    {
+      titulo: "Total de órdenes",
+      valor: totalOrdenes,
+      icono: FileText,
+      color: "text-teal-600",
+    },
+    {
+      titulo: "Pendientes de aprobación",
+      valor: pendientes,
+      icono: Clock3,
+      color: "text-amber-500",
+    },
+    {
+      titulo: "Aprobadas",
+      valor: aprobadas,
+      icono: CheckCircle2,
+      color: "text-emerald-600",
+    },
+    {
+      titulo: "Rechazadas",
+      valor: rechazadas,
+      icono: XCircle,
+      color: "text-red-500",
+    },
+    {
+      titulo: "Anuladas",
+      valor: anuladas,
+      icono: Ban,
+      color: "text-slate-400",
+    },
+  ];
+
+  const claseAccion =
+    "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700";
+
   return (
-    <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
+    <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl space-y-6">
-        {/* MIGAS DE PAN Y ENCABEZADO */}
-        <div>
-          <Breadcrumbs />
+        <Breadcrumbs />
 
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        {/* ENCABEZADO */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+              <FileText size={25} />
+            </div>
+
             <div>
-              <div className="mb-2 flex items-center gap-2 text-sm font-medium text-teal-700">
-                <ClipboardList size={17} />
-                Gestión de transporte
-              </div>
-
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              <h1 className="text-2xl font-bold text-slate-900">
                 Órdenes de movilización
               </h1>
-
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="text-sm text-slate-500">
                 Consulta y administra las órdenes de movilización institucionales.
               </p>
             </div>
+          </div>
 
-            <div className="flex flex-wrap gap-2">
+          {puedeCrear() && (
+            <Link href="/ordenes/nueva" className="btn btn-primario">
+              <Plus size={18} />
+              Nueva orden
+            </Link>
+          )}
+        </div>
+
+        {/* MENSAJES */}
+        {error && (
+          <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <XCircle size={19} className="mt-0.5 shrink-0" />
+            <p>{error}</p>
+          </div>
+        )}
+
+        {mensaje && (
+          <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
+            <CheckCircle2 size={19} className="mt-0.5 shrink-0" />
+            <p>{mensaje}</p>
+          </div>
+        )}
+
+        {/* RESUMEN */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {resumen.map((tarjeta) => {
+            const Icono = tarjeta.icono;
+
+            return (
+              <div
+                key={tarjeta.titulo}
+                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium text-slate-500">
+                    {tarjeta.titulo}
+                  </p>
+                  <Icono className={`shrink-0 ${tarjeta.color}`} size={21} />
+                </div>
+                <p className="mt-3 text-3xl font-bold text-slate-900">
+                  {cargando ? "—" : tarjeta.valor}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* LISTADO */}
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="border-b border-slate-200 p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-semibold text-slate-900">
+                  Órdenes registradas
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Consulta las órdenes y revisa su estado actual.
+                </p>
+              </div>
+
               <button
+                type="button"
                 onClick={() => void cargarOrdenes()}
                 disabled={cargando}
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
+                className="btn btn-secundario"
               >
                 <RefreshCw
                   size={16}
@@ -380,383 +435,260 @@ export default function OrdenesPage() {
                 />
                 Actualizar
               </button>
-
-              {puedeCrear() && (
-                <Link
-                  href="/ordenes/nueva"
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
-                >
-                  <Plus size={18} />
-                  Nueva orden
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* MENSAJES */}
-        {error && (
-          <div className="flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            <XCircle size={19} className="shrink-0" />
-            {error}
-          </div>
-        )}
-
-        {mensaje && (
-          <div className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
-            <CheckCircle2 size={19} className="shrink-0" />
-            {mensaje}
-          </div>
-        )}
-
-        {/* ESTADÍSTICAS */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-slate-500">
-                Total de órdenes
-              </p>
-              <div className="rounded-lg bg-blue-50 p-2 text-blue-700">
-                <FileText size={20} />
-              </div>
-            </div>
-            <p className="mt-3 text-3xl font-bold text-slate-900">
-              {totalOrdenes}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-slate-500">
-                Pendientes de aprobación
-              </p>
-              <div className="rounded-lg bg-amber-50 p-2 text-amber-700">
-                <Clock3 size={20} />
-              </div>
-            </div>
-            <p className="mt-3 text-3xl font-bold text-amber-600">
-              {pendientes}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-slate-500">
-                Órdenes aprobadas
-              </p>
-              <div className="rounded-lg bg-emerald-50 p-2 text-emerald-700">
-                <CheckCircle2 size={20} />
-              </div>
-            </div>
-            <p className="mt-3 text-3xl font-bold text-emerald-700">
-              {aprobadas}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-slate-500">
-                Órdenes rechazadas
-              </p>
-              <div className="rounded-lg bg-red-50 p-2 text-red-700">
-                <XCircle size={20} />
-              </div>
-            </div>
-            <p className="mt-3 text-3xl font-bold text-red-700">
-              {rechazadas}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-slate-500">
-                Órdenes Anuladas
-              </p>
-              <div className="rounded-lg bg-red-50 p-2 text-red-700">
-                <XCircle size={20} />
-              </div>
-            </div>
-            <p className="mt-3 text-3xl font-bold text-red-700">
-              {anuladas}
-            </p>
-          </div>
-        </div>
-
-        {/* LISTADO */}
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col gap-4 border-b border-slate-200 p-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="font-semibold text-slate-900">
-                Listado de órdenes
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
-                Consulta las órdenes y revisa su estado actual.
-              </p>
             </div>
 
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <div className="relative w-full sm:w-72">
+            <div className="mt-5">
+              <div className="relative">
                 <Search
-                  size={17}
+                  size={18}
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
                 />
                 <input
                   type="text"
                   value={busqueda}
                   onChange={(e) => setBusqueda(e.target.value)}
-                  placeholder="Buscar orden, conductor, placa..."
-                  className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                  placeholder="Buscar por número de orden, conductor, cédula, placa o destino..."
+                  className="campo w-full pl-10 pr-4"
                 />
               </div>
 
-              <select
-                value={filtroEstado}
-                onChange={(e) =>
-                  setFiltroEstado(e.target.value as EstadoOrden | "todas")
-                }
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100 sm:w-52"
-              >
-                {estados.map((estado) => (
-                  <option key={estado.valor} value={estado.valor}>
-                    {estado.etiqueta}
-                  </option>
-                ))}
-              </select>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {filtros.map((opcion) => {
+                  const activo = filtroEstado === opcion.valor;
+
+                  return (
+                    <button
+                      key={opcion.valor}
+                      type="button"
+                      onClick={() => setFiltroEstado(opcion.valor)}
+                      aria-pressed={activo}
+                      className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
+                        activo
+                          ? "bg-teal-700 text-white"
+                          : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      {opcion.etiqueta}
+                      <span
+                        className={`rounded-full px-1.5 text-xs ${
+                          activo
+                            ? "bg-white/20 text-white"
+                            : "bg-slate-100 text-slate-500"
+                        }`}
+                      >
+                        {opcion.total}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-287.5 text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
-                <tr>
-                  <th className="px-5 py-4 font-semibold">N.º de orden</th>
-                  <th className="px-5 py-4 font-semibold">Tarjeta</th>
-                  <th className="px-5 py-4 font-semibold">Conductor</th>
-                  <th className="px-5 py-4 font-semibold">Vehículo</th>
-                  <th className="px-5 py-4 font-semibold">Fecha y salida</th>
-                  <th className="px-5 py-4 font-semibold">Destino</th>
-                  <th className="px-5 py-4 font-semibold">Estado</th>
-                  <th className="px-5 py-4 text-right font-semibold">
-                    Acciones
-                  </th>
-                </tr>
-              </thead>
+          {cargando ? (
+            <div className="flex flex-col items-center justify-center py-16 text-slate-500">
+              <Loader2 size={30} className="animate-spin text-teal-600" />
+              <p className="mt-3 text-sm">Cargando órdenes...</p>
+            </div>
+          ) : ordenesFiltradas.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-5 py-16 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                <FileText size={25} />
+              </div>
+              <h3 className="mt-4 font-semibold text-slate-800">
+                No se encontraron órdenes
+              </h3>
+              <p className="mt-1 text-sm text-slate-500">
+                {busqueda || filtroEstado !== "todas"
+                  ? "Prueba con otra búsqueda o cambia el filtro."
+                  : "Todavía no hay órdenes registradas."}
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="tabla min-w-262.5">
+                  <thead>
+                    <tr>
+                      <th>Orden</th>
+                      <th>Conductor</th>
+                      <th>Vehículo</th>
+                      <th>Fecha y salida</th>
+                      <th>Destino</th>
+                      <th className="text-right">Acciones</th>
+                    </tr>
+                  </thead>
 
-              <tbody className="divide-y divide-slate-100">
-                {cargando ? (
-                  <tr>
-                    <td colSpan={8} className="px-5 py-12 text-center">
-                      <Loader2
-                        size={25}
-                        className="mx-auto animate-spin text-teal-700"
-                      />
-                      <p className="mt-2 text-sm text-slate-500">
-                        Cargando órdenes...
-                      </p>
-                    </td>
-                  </tr>
-                ) : ordenesFiltradas.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="px-5 py-12 text-center">
-                      <ClipboardList
-                        size={32}
-                        className="mx-auto text-slate-300"
-                      />
-                      <p className="mt-2 font-medium text-slate-700">
-                        No se encontraron órdenes
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {busqueda || filtroEstado !== "todas"
-                          ? "Intenta cambiar los filtros de búsqueda."
-                          : "Todavía no existen órdenes registradas."}
-                      </p>
-                    </td>
-                  </tr>
-                ) : (
-                  ordenesFiltradas.map((orden) => {
-                    const estado = aparienciaEstado[orden.estado];
+                  <tbody className="divide-y divide-slate-100">
+                    {ordenesFiltradas.map((orden) => {
+                      const estado = aparienciaEstado[orden.estado];
+                      const motivo =
+                        orden.estado === "rechazada"
+                          ? orden.motivo_rechazo
+                          : orden.estado === "anulada"
+                            ? orden.motivo_anulacion
+                            : null;
 
-                    return (
-                      <tr
-                        key={orden.id}
-                        className="transition hover:bg-slate-50"
-                      >
-                        {/* NÚMERO */}
-                        <td className="px-5 py-4">
-                          <p className="font-bold text-slate-900">
-                            #{orden.numero_orden}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-400">
-                            Orden institucional
-                          </p>
-                        </td>
-
-                        {/* TARJETA */}
-                        <td className="px-5 py-4">
-                          <span className="inline-flex rounded-lg bg-teal-50 px-3 py-1.5 font-bold tracking-wide text-teal-800">
-                            {orden.tarjeta || "—"}
-                          </span>
-                        </td>
-
-                        {/* CONDUCTOR */}
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-sm font-bold text-teal-800">
-                              {obtenerIniciales(orden.nombre_conductor)}
+                      return (
+                        <tr
+                          key={orden.id}
+                          className="transition hover:bg-slate-50/70"
+                        >
+                          {/* ORDEN */}
+                          <td>
+                            <div className="flex items-center gap-3">
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+                                <FileText size={19} />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-semibold text-slate-800">
+                                  N.º {orden.numero_orden}
+                                </p>
+                                <p className="text-xs text-slate-400">
+                                  Tarjeta: {orden.tarjeta || "—"}
+                                </p>
+                                <span
+                                  className={`badge mt-1 px-2 py-0.5 font-medium ${estado.clases}`}
+                                >
+                                  {estado.etiqueta}
+                                </span>
+                                {motivo && (
+                                  <p
+                                    title={motivo}
+                                    className={`mt-1 max-w-45 truncate text-xs ${
+                                      orden.estado === "rechazada"
+                                        ? "text-red-600"
+                                        : "text-slate-500"
+                                    }`}
+                                  >
+                                    {motivo}
+                                  </p>
+                                )}
+                              </div>
                             </div>
-                            <div className="max-w-47.5">
-                              <p className="font-semibold text-slate-900">
-                                {orden.nombre_conductor}
-                              </p>
-                              <p className="mt-0.5 text-xs text-slate-500">
-                                {orden.cedula_conductor}
-                              </p>
+                          </td>
+
+                          {/* CONDUCTOR */}
+                          <td>
+                            <p className="max-w-52 font-medium text-slate-800">
+                              {orden.nombre_conductor}
+                            </p>
+                            <p className="text-xs text-slate-400">
+                              C.I. {orden.cedula_conductor}
+                            </p>
+                          </td>
+
+                          {/* VEHÍCULO */}
+                          <td>
+                            <div className="flex items-center gap-2">
+                              <CarFront
+                                size={17}
+                                className="shrink-0 text-slate-400"
+                              />
+                              <div>
+                                <p className="font-medium text-slate-800">
+                                  {orden.placa_vehiculo}
+                                </p>
+                                <p className="text-xs text-slate-400">
+                                  Reg. {orden.registro_vehiculo}
+                                </p>
+                              </div>
                             </div>
-                          </div>
-                        </td>
+                          </td>
 
-                        {/* VEHÍCULO */}
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-2">
-                            <CarFront
-                              size={17}
-                              className="shrink-0 text-slate-400"
-                            />
-                            <div>
-                              <p className="font-semibold text-slate-800">
-                                {orden.placa_vehiculo}
-                              </p>
-                              <p className="mt-0.5 text-xs text-slate-500">
-                                Reg. {orden.registro_vehiculo}
-                              </p>
+                          {/* FECHA Y SALIDA */}
+                          <td className="text-slate-600">
+                            <div className="flex items-center gap-2">
+                              <CalendarDays
+                                size={15}
+                                className="shrink-0 text-slate-400"
+                              />
+                              {formatoFecha(orden.fecha)}
                             </div>
-                          </div>
-                        </td>
+                            <p className="mt-0.5 pl-6 text-xs text-slate-400">
+                              Salida: {formatoHora(orden.hora_salida)}
+                            </p>
+                          </td>
 
-                        {/* FECHA Y HORA */}
-                        <td className="px-5 py-4">
-                          <div className="flex items-center gap-2 text-slate-700">
-                            <CalendarDays
-                              size={15}
-                              className="text-slate-400"
-                            />
-                            {formatoFecha(orden.fecha)}
-                          </div>
-                          <p className="mt-1 text-xs text-slate-500">
-                            Salida: {formatoHora(orden.hora_salida)}
-                          </p>
-                        </td>
-
-                        {/* DESTINO */}
-                        <td className="px-5 py-4">
-                          <div className="flex max-w-47.5 items-start gap-2">
-                            <MapPin
-                              size={16}
-                              className="mt-0.5 shrink-0 text-slate-400"
-                            />
-                            <span className="line-clamp-2 text-slate-700">
-                              {orden.destino}
-                            </span>
-                          </div>
-                        </td>
-
-                        {/* ESTADO */}
-                        <td className="px-5 py-4">
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${estado.clases}`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${estado.punto}`}
-                            />
-                            {estado.etiqueta}
-                          </span>
-
-                          {orden.estado === "rechazada" &&
-                            orden.motivo_rechazo && (
-                              <p
-                                title={orden.motivo_rechazo}
-                                className="mt-1 max-w-37.5 truncate text-xs text-red-600"
-                              >
-                                {orden.motivo_rechazo}
-                              </p>
-                            )}
-
-                          {orden.estado === "anulada" &&
-                            orden.motivo_anulacion && (
-                              <p
-                                title={orden.motivo_anulacion}
-                                className="mt-1 max-w-37.5 truncate text-xs text-slate-500"
-                              >
-                                {orden.motivo_anulacion}
-                              </p>
-                            )}
-                        </td>
-
-                        {/* ACCIONES */}
-                        <td className="px-5 py-4">
-                          <div className="flex items-center justify-end gap-2">
-                            <Link
-                              href={`/ordenes/${orden.id}`}
-                              title="Ver detalle de la orden"
-                              className="rounded-lg p-2 text-slate-500 transition hover:bg-teal-50 hover:text-teal-700"
-                            >
-                              <Eye size={17} />
-                            </Link>
-
-                            {puedeEditar(orden) ? (
-                              <Link
-                                href={`/ordenes/${orden.id}/editar`}
-                                title="Editar orden"
-                                className="rounded-lg p-2 text-slate-500 transition hover:bg-blue-50 hover:text-blue-700"
-                              >
-                                <Pencil size={17} />
-                              </Link>
-                            ) : (
-                              <span
-                                title="No tienes permisos para editar esta orden"
-                                className="rounded-lg p-2 text-slate-300"
-                              >
-                                <Pencil size={17} />
+                          {/* DESTINO */}
+                          <td>
+                            <div className="flex max-w-52 items-start gap-2">
+                              <MapPin
+                                size={16}
+                                className="mt-0.5 shrink-0 text-slate-400"
+                              />
+                              <span className="line-clamp-2 text-slate-600">
+                                {orden.destino}
                               </span>
-                            )}
+                            </div>
+                          </td>
 
-                            {rol === "administrador" && orden.estado !== "anulada" && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOrdenParaAnular(orden);
-                                  setMotivoAnulacion("");
-                                  setError("");
-                                  setMensaje("");
-                                }}
-                                title="Anular orden"
-                                className="rounded-lg p-2 text-slate-500 transition hover:bg-red-50 hover:text-red-700"
+                          {/* ACCIONES */}
+                          <td>
+                            <div className="flex items-center justify-end gap-2">
+                              <Link
+                                href={`/ordenes/${orden.id}`}
+                                title="Ver detalle de la orden"
+                                className={claseAccion}
                               >
-                                <Trash2 size={17} />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                                <Eye size={16} />
+                              </Link>
 
-          <div className="flex flex-col gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-            <span>
-              Mostrando {ordenesFiltradas.length} de {totalOrdenes} órdenes
-            </span>
+                              {puedeEditar(orden) ? (
+                                <Link
+                                  href={`/ordenes/${orden.id}/editar`}
+                                  title="Editar orden"
+                                  className={claseAccion}
+                                >
+                                  <Pencil size={16} />
+                                </Link>
+                              ) : (
+                                <span
+                                  title="No tienes permisos para editar esta orden"
+                                  className={`${claseAccion} cursor-not-allowed opacity-50 hover:border-slate-200 hover:bg-transparent hover:text-slate-600`}
+                                >
+                                  <Pencil size={16} />
+                                </span>
+                              )}
 
-            <span>
-              {rol === "operador"
-                ? "Visualizas únicamente tus órdenes."
-                : "Tienes acceso administrativo a las órdenes."}
-            </span>
-          </div>
-        </div>
+                              {rol === "administrador" &&
+                                orden.estado !== "anulada" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOrdenParaAnular(orden);
+                                      setMotivoAnulacion("");
+                                      setError("");
+                                      setMensaje("");
+                                    }}
+                                    title="Anular orden"
+                                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                  >
+                                    <Trash2 size={16} />
+                                  </button>
+                                )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex flex-col gap-1 border-t border-slate-100 px-6 py-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+                <span>
+                  Mostrando {ordenesFiltradas.length} de {totalOrdenes} órdenes
+                </span>
+                <span>
+                  {rol === "operador"
+                    ? "Visualizas únicamente tus órdenes."
+                    : "Tienes acceso administrativo a las órdenes."}
+                </span>
+              </div>
+            </>
+          )}
+        </section>
       </div>
 
       {/* MODAL PARA ANULAR ORDEN */}
@@ -794,7 +726,7 @@ export default function OrdenesPage() {
               maxLength={1000}
               placeholder="Escribe el motivo por el cual se anula esta orden..."
               disabled={anulando}
-              className="w-full resize-none rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-100"
+              className="campo w-full resize-none"
             />
 
             <p className="mt-1 text-right text-xs text-slate-400">
@@ -809,7 +741,7 @@ export default function OrdenesPage() {
                   setMotivoAnulacion("");
                 }}
                 disabled={anulando}
-                className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                className="btn btn-secundario"
               >
                 Cancelar
               </button>
@@ -818,7 +750,7 @@ export default function OrdenesPage() {
                 type="button"
                 onClick={() => void confirmarAnulacion()}
                 disabled={anulando || motivoAnulacion.trim().length < 3}
-                className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn btn-peligro"
               >
                 {anulando ? (
                   <>
@@ -836,6 +768,6 @@ export default function OrdenesPage() {
           </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }

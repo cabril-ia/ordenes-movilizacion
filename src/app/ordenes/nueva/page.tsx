@@ -6,7 +6,6 @@ import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { createClient } from "@/lib/supabase/client";
 import {
-  ArrowLeft,
   ClipboardList,
   Save,
   Loader2,
@@ -410,26 +409,26 @@ export default function NuevaOrdenPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-6">
-      <div className="mx-auto max-w-6xl space-y-4">
+    <div className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl space-y-5">
         <Breadcrumbs />
 
-        {/* Encabezado compacto */}
-        <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+              <ClipboardList size={25} />
+            </div>
 
             <div>
-              <h1 className="flex items-center gap-2 text-lg font-bold text-slate-800 md:text-xl">
-                <ClipboardList className="text-teal-700" size={20} />
+              <h1 className="text-2xl font-bold text-slate-900">
                 Nueva orden de movilización
               </h1>
-              <p className="text-xs text-slate-500">
+              <p className="text-sm text-slate-500">
                 Completa los datos para registrar una nueva orden.
               </p>
             </div>
           </div>
-
-          <span className="w-fit rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
+          <span className="badge w-fit bg-amber-50 text-amber-700">
             Nueva · Pendiente de aprobación
           </span>
         </div>
@@ -466,7 +465,7 @@ export default function NuevaOrdenPage() {
                     value={fecha}
                     onChange={(e) => setFecha(e.target.value)}
                     required
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="campo w-full"
                   />
                 </div>
 
@@ -495,7 +494,7 @@ export default function NuevaOrdenPage() {
                     }
                     required
                     maxLength={200}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="campo w-full"
                   />
                 </div>
               </div>
@@ -519,7 +518,7 @@ export default function NuevaOrdenPage() {
                     value={funcionarioId}
                     onChange={(e) => setFuncionarioId(e.target.value)}
                     required
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="campo w-full"
                   >
                     <option value="">Selecciona un funcionario</option>
                     {funcionarios.map((funcionario) => (
@@ -543,7 +542,7 @@ export default function NuevaOrdenPage() {
                     value={conductorId}
                     onChange={(e) => setConductorId(e.target.value)}
                     required
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="campo w-full"
                   >
                     <option value="">Selecciona un conductor</option>
                     {conductores.map((conductor) => (
@@ -567,7 +566,7 @@ export default function NuevaOrdenPage() {
                     value={vehiculoId}
                     onChange={(e) => manejarCambioVehiculo(e.target.value)}
                     required
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="campo w-full"
                   >
                     <option value="">Selecciona un vehículo</option>
                     {vehiculos.map((vehiculo) => (
@@ -604,7 +603,7 @@ export default function NuevaOrdenPage() {
                     value={horaSalida}
                     onChange={(e) => setHoraSalida(e.target.value)}
                     required
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="campo w-full"
                   />
                 </div>
 
@@ -617,7 +616,7 @@ export default function NuevaOrdenPage() {
                     value={horaLlegada}
                     onChange={(e) => setHoraLlegada(e.target.value)}
                     required
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="campo w-full"
                   />
                 </div>
 
@@ -636,7 +635,7 @@ export default function NuevaOrdenPage() {
                     }}
                     required
                     placeholder="Ej. 125430"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="campo w-full"
                   />
                   {consultandoKilometraje && (
                     <p className="mt-1 text-xs text-teal-700">
@@ -679,7 +678,7 @@ export default function NuevaOrdenPage() {
                     value={rutaId}
                     onChange={(e) => setRutaId(e.target.value)}
                     required
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="campo w-full"
                   >
                     <option value="">Selecciona una ruta</option>
                     {rutas
@@ -702,7 +701,7 @@ export default function NuevaOrdenPage() {
                     onChange={(e) => setObservaciones(e.target.value)}
                     maxLength={2000}
                     placeholder="Observaciones adicionales (opcional)"
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="campo w-full"
                   />
                 </div>
               </div>
@@ -712,7 +711,7 @@ export default function NuevaOrdenPage() {
             <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
               <Link
                 href="/ordenes"
-                className="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-center text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                className="btn btn-secundario btn-sm"
               >
                 Cancelar
               </Link>
@@ -728,7 +727,7 @@ export default function NuevaOrdenPage() {
                   vehiculos.length === 0 ||
                   funcionarios.length === 0
                 }
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-6 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn btn-primario btn-sm"
               >
                 {guardando ? (
                   <>

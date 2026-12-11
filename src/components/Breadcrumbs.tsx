@@ -8,7 +8,11 @@ import { ChevronRight, Home } from "lucide-react";
 const nombresRutas: Record<string, string> = {
   dashboard: "Dashboard",
   ordenes: "Órdenes",
+  "ordenes-combustible": "Órdenes de Combustible",
+  "compras-combustible": "Compras Combustible",
+  tickets: "Tickets",
   nueva: "Nueva orden",
+  nuevo: "Nueva compra",
   editar: "Editar",
   conductores: "Conductores",
   funcionarios: "Funcionarios",
@@ -20,6 +24,11 @@ const nombresRutas: Record<string, string> = {
   "cambiar-password": "Cambiar contraseña",
 };
 
+const esIdentificador = (segmento: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    segmento
+  );
+
 export default function Breadcrumbs() {
   const pathname = usePathname();
 
@@ -29,35 +38,41 @@ export default function Breadcrumbs() {
 
   const segmentos = pathname.split("/").filter(Boolean);
 
-    const elementos = segmentos.map((segmento, index) => {
-    const href = `/${segmentos.slice(0, index + 1).join("/")}`;
+  const elementos = segmentos
+    .map((segmento, index) => {
+      // La compra no tiene una página de detalle independiente.
+      // Por eso omitimos su UUID de las migas de pan.
+      if (
+        esIdentificador(segmento) &&
+        segmentos[index - 1] === "compras-combustible"
+      ) {
+        return null;
+      }
 
-    const esIdentificador =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        segmento
-      );
+      const href = `/${segmentos.slice(0, index + 1).join("/")}`;
 
-    const nombre = esIdentificador
-      ? segmentos[index - 1] === "ordenes"
-        ? "Detalle de orden"
-        : "Detalle"
-      : nombresRutas[segmento] ||
-        (segmento.includes("-")
-          ? segmento
-              .split("-")
-              .map(
-                (palabra) =>
-                  palabra.charAt(0).toUpperCase() + palabra.slice(1)
-              )
-              .join(" ")
-          : segmento);
+      const nombre = esIdentificador(segmento)
+        ? segmentos[index - 1] === "ordenes"
+          ? "Detalle de orden"
+          : "Detalle"
+        : nombresRutas[segmento] ||
+          (segmento.includes("-")
+            ? segmento
+                .split("-")
+                .map(
+                  (palabra) =>
+                    palabra.charAt(0).toUpperCase() + palabra.slice(1)
+                )
+                .join(" ")
+            : segmento);
 
-    return {
-      href,
-      nombre,
-      ultimo: index === segmentos.length - 1,
-    };
-  });
+      return {
+        href,
+        nombre,
+        ultimo: index === segmentos.length - 1,
+      };
+    })
+    .filter((elemento) => elemento !== null);
 
   return (
     <nav
@@ -77,10 +92,7 @@ export default function Breadcrumbs() {
           key={elemento.href}
           className="flex items-center gap-2"
         >
-          <ChevronRight
-            size={15}
-            className="text-slate-400"
-          />
+          <ChevronRight size={15} className="text-slate-400" />
 
           {elemento.ultimo ? (
             <span

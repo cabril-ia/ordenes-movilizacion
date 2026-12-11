@@ -2,18 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { EtiquetaVigencia, ResumenVencimientos } from "@/components/AvisoVigencia";
+import { useConfirmar } from "@/components/ConfirmDialog";
 import { createClient } from "@/lib/supabase/client";
 import {
-  ArrowLeft,
   Users,
   UserPlus,
   Search,
   RefreshCw,
   ShieldCheck,
   UserRound,
-  Clock,
   Pencil,
   Power,
   X,
@@ -21,6 +20,8 @@ import {
   Loader2,
   IdCard,
   BriefcaseBusiness,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
 
 type Conductor = {
@@ -49,6 +50,9 @@ export default function ConductoresPage() {
 
   const [conductores, setConductores] = useState<Conductor[]>([]);
   const [busqueda, setBusqueda] = useState("");
+  const [filtroEstado, setFiltroEstado] = useState<
+    "activos" | "inactivos" | "todos"
+  >("activos");
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [mensaje, setMensaje] = useState("");
@@ -142,11 +146,16 @@ export default function ConductoresPage() {
   const conductoresFiltrados = conductores.filter((conductor) => {
     const termino = busqueda.toLowerCase();
 
-    return (
+    const coincideBusqueda =
       conductor.nombre.toLowerCase().includes(termino) ||
       conductor.cedula.includes(termino) ||
-      conductor.puesto.toLowerCase().includes(termino)
-    );
+      conductor.puesto.toLowerCase().includes(termino);
+
+    const coincideEstado =
+      filtroEstado === "todos" ||
+      (filtroEstado === "activos" ? conductor.activo : !conductor.activo);
+
+    return coincideBusqueda && coincideEstado;
   });
 
   const totalActivos = conductores.filter(
@@ -295,10 +304,12 @@ export default function ConductoresPage() {
     }
   };
 
+  const pedirConfirmacion = useConfirmar();
+
   const cambiarEstado = async (conductor: Conductor) => {
     const accion = conductor.activo ? "desactivar" : "activar";
 
-    const confirmado = window.confirm(
+    const confirmado = await pedirConfirmacion(
       `¿Estás seguro de que deseas ${accion} a ${conductor.nombre}?`
     );
 
@@ -361,41 +372,69 @@ export default function ConductoresPage() {
     );
   }
 
-  return (
-    <main className="min-h-screen bg-slate-50 p-6 md:p-8">
-            <div className="mx-auto max-w-7xl space-y-7">
+  const resumen = [
+    {
+      titulo: "Total de conductores",
+      valor: conductores.length,
+      icono: Users,
+      color: "text-teal-600",
+    },
+    {
+      titulo: "Conductores activos",
+      valor: totalActivos,
+      icono: ShieldCheck,
+      color: "text-emerald-600",
+    },
+    {
+      titulo: "Conductores inactivos",
+      valor: totalInactivos,
+      icono: UserRound,
+      color: "text-slate-400",
+    },
+  ];
 
+  const claseAccion =
+    "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700";
+
+  return (
+    <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-6">
         <Breadcrumbs />
 
-        {/* Encabezado */}
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-        
-            <h1 className="text-2xl font-bold text-slate-800 md:text-3xl">
-              Gestión de conductores
-            </h1>
+        {/* ENCABEZADO */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+              <Users size={25} />
+            </div>
 
-            <p className="mt-1 text-sm text-slate-500">
-              Administra los conductores registrados en el sistema.
-            </p>
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900">
+                Conductores
+              </h1>
+              <p className="text-sm text-slate-500">
+                Administra los conductores registrados en el sistema.
+              </p>
+            </div>
           </div>
 
-          <button
-            onClick={abrirNuevo}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700"
-          >
+          <button onClick={abrirNuevo} className="btn btn-primario">
             <UserPlus size={18} />
             Nuevo conductor
           </button>
         </div>
 
-        {/* Mensajes */}
+        {/* MENSAJES */}
         {mensaje && (
-          <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
-            <span>{mensaje}</span>
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 size={19} className="mt-0.5 shrink-0" />
+              <p>{mensaje}</p>
+            </div>
             <button
               onClick={() => setMensaje("")}
               aria-label="Cerrar mensaje"
+              className="shrink-0 rounded p-0.5 transition hover:bg-emerald-100"
             >
               <X size={17} />
             </button>
@@ -403,99 +442,84 @@ export default function ConductoresPage() {
         )}
 
         {error && !modalAbierto && (
-          <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            <span>{error}</span>
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <div className="flex items-start gap-3">
+              <AlertCircle size={19} className="mt-0.5 shrink-0" />
+              <p>{error}</p>
+            </div>
             <button
               onClick={() => setError("")}
               aria-label="Cerrar error"
+              className="shrink-0 rounded p-0.5 transition hover:bg-red-100"
             >
               <X size={17} />
             </button>
           </div>
         )}
 
-        {/* Estadísticas */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {/* RESUMEN */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {resumen.map((tarjeta) => {
+            const Icono = tarjeta.icono;
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500">
-                  Total de conductores
-                </p>
-                <p className="mt-2 text-3xl font-bold text-slate-800">
-                  {conductores.length}
-                </p>
-              </div>
-              <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
-                <Users size={23} />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500">
-                  Conductores activos
-                </p>
-                <p className="mt-2 text-3xl font-bold text-emerald-600">
-                  {totalActivos}
+            return (
+              <div
+                key={tarjeta.titulo}
+                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium text-slate-500">
+                    {tarjeta.titulo}
+                  </p>
+                  <Icono className={`shrink-0 ${tarjeta.color}`} size={21} />
+                </div>
+                <p className="mt-3 text-3xl font-bold text-slate-900">
+                  {cargando ? "—" : tarjeta.valor}
                 </p>
               </div>
-              <div className="rounded-xl bg-emerald-50 p-3 text-emerald-600">
-                <ShieldCheck size={23} />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500">
-                  Conductores inactivos
-                </p>
-                <p className="mt-2 text-3xl font-bold text-slate-500">
-                  {totalInactivos}
-                </p>
-              </div>
-              <div className="rounded-xl bg-slate-100 p-3 text-slate-500">
-                <UserRound size={23} />
-              </div>
-            </div>
-          </div>
-
+            );
+          })}
         </div>
 
-        {/* Tabla */}
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        {/* AVISO DE VENCIMIENTOS */}
+        {!cargando && (
+          <ResumenVencimientos
+            fechas={conductores
+              .filter((item) => item.activo)
+              .map((item) => item.vigencia_licencia)}
+            queVence="licencia"
+            sujeto={["conductor activo", "conductores activos"]}
+          />
+        )}
 
-          <div className="flex flex-col justify-between gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-center">
-            <div>
-              <h2 className="font-semibold text-slate-800">
-                Conductores registrados
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Listado de conductores y su información.
-              </p>
+        {/* LISTADO */}
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="border-b border-slate-200 p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-semibold text-slate-900">
+                  Conductores registrados
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Consulta los conductores y su información de licencia.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void cargarConductores()}
+                disabled={cargando}
+                className="btn btn-secundario"
+              >
+                <RefreshCw
+                  size={16}
+                  className={cargando ? "animate-spin" : ""}
+                />
+                Actualizar
+              </button>
             </div>
 
-            <button
-              onClick={() => void cargarConductores()}
-              disabled={cargando}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
-            >
-              <RefreshCw
-                size={16}
-                className={cargando ? "animate-spin" : ""}
-              />
-              Actualizar
-            </button>
-          </div>
-
-          {/* Buscador */}
-          <div className="border-b border-slate-100 p-5">
-            <div className="relative max-w-md">
+            <div className="relative mt-5">
               <Search
                 size={18}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -505,169 +529,187 @@ export default function ConductoresPage() {
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
                 placeholder="Buscar por cédula, nombre o puesto..."
-                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                className="campo w-full pl-10 pr-4"
               />
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {[
+                { valor: "activos", etiqueta: "Activos", total: totalActivos },
+                { valor: "inactivos", etiqueta: "Inactivos", total: totalInactivos },
+                { valor: "todos", etiqueta: "Todos", total: conductores.length },
+              ].map((opcion) => {
+                const activo = filtroEstado === opcion.valor;
+
+                return (
+                  <button
+                    key={opcion.valor}
+                    type="button"
+                    onClick={() =>
+                      setFiltroEstado(
+                        opcion.valor as "activos" | "inactivos" | "todos"
+                      )
+                    }
+                    aria-pressed={activo}
+                    className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
+                      activo
+                        ? "bg-teal-700 text-white"
+                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {opcion.etiqueta}
+                    <span
+                      className={`rounded-full px-1.5 text-xs ${
+                        activo
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      {opcion.total}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Contenido de la tabla */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-6 py-4 font-semibold">Conductor</th>
-                  <th className="px-6 py-4 font-semibold">Cédula</th>
-                  <th className="px-6 py-4 font-semibold">Puesto</th>
-                  <th className="px-6 py-4 font-semibold">Licencia</th>
-                  <th className="px-6 py-4 font-semibold">Vigencia</th>
-                  <th className="px-6 py-4 font-semibold">Estado</th>
-                  <th className="px-6 py-4 font-semibold">Registro</th>
-                  <th className="px-6 py-4 text-right font-semibold">
-                    Acciones
-                  </th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-slate-100">
-                {cargando ? (
-                  <tr>
-                    <td
-                      colSpan={8}
-                      className="px-6 py-12 text-center text-slate-500"
-                    >
-                      <Loader2
-                        className="mx-auto mb-2 animate-spin"
-                        size={22}
-                      />
-                      Cargando conductores...
-                    </td>
-                  </tr>
-                ) : conductoresFiltrados.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="px-6 py-12 text-center">
-                      <Users
-                        size={30}
-                        className="mx-auto mb-2 text-slate-300"
-                      />
-                      <p className="font-medium text-slate-600">
-                        No se encontraron conductores
-                      </p>
-                      <p className="mt-1 text-xs text-slate-400">
-                        Prueba con otro término de búsqueda.
-                      </p>
-                    </td>
-                  </tr>
-                ) : (
-                  conductoresFiltrados.map((conductor) => (
-                    <tr
-                      key={conductor.id}
-                      className="transition hover:bg-slate-50"
-                    >
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-50 font-semibold text-teal-700">
-                            {conductor.nombre.charAt(0).toUpperCase()}
-                          </div>
-
-                          <div>
-                            <p className="font-semibold text-slate-800">
-                              {conductor.nombre}
-                            </p>
-                            <p className="mt-0.5 text-xs text-slate-500">
-                              Conductor
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="px-6 py-4 font-medium text-slate-600">
-                        {conductor.cedula}
-                      </td>
-
-                      <td className="px-6 py-4 text-slate-600">
-                        {conductor.puesto}
-                      </td>
-
-                      <td className="px-6 py-4 text-slate-600">
-                        {conductor.tipo_licencia
-                          ? `Tipo ${conductor.tipo_licencia}`
-                          : "No registrada"}
-                      </td>
-
-                      <td className="px-6 py-4 text-slate-600">
-                        {conductor.vigencia_licencia
-                          ? formatoFecha(conductor.vigencia_licencia)
-                          : "No registrada"}
-                      </td>
-
-                      <td className="px-6 py-4">
-                        {conductor.activo ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            Activo
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-                            <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
-                            Inactivo
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="px-6 py-4 text-slate-500">
-                        <span className="inline-flex items-center gap-2">
-                          <Clock size={14} />
-                          {formatoFecha(conductor.created_at)}
-                        </span>
-                      </td>
-
-                      <td className="px-6 py-4">
-                        <div className="flex justify-end gap-2">
-                          <button
-                            onClick={() => abrirEdicion(conductor)}
-                            title="Editar conductor"
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700"
-                          >
-                            <Pencil size={14} />
-                            Editar
-                          </button>
-
-                          <button
-                            onClick={() => void cambiarEstado(conductor)}
-                            disabled={cambiandoEstado === conductor.id}
-                            title={
-                              conductor.activo
-                                ? "Desactivar conductor"
-                                : "Activar conductor"
-                            }
-                            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
-                              conductor.activo
-                                ? "border-red-200 text-red-600 hover:bg-red-50"
-                                : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                            }`}
-                          >
-                            {cambiandoEstado === conductor.id ? (
-                              <Loader2
-                                size={14}
-                                className="animate-spin"
-                              />
-                            ) : (
-                              <Power size={14} />
-                            )}
-                            {conductor.activo ? "Desactivar" : "Activar"}
-                          </button>
-                        </div>
-                      </td>
+          {cargando ? (
+            <div className="flex flex-col items-center justify-center py-16 text-slate-500">
+              <Loader2 size={30} className="animate-spin text-teal-600" />
+              <p className="mt-3 text-sm">Cargando conductores...</p>
+            </div>
+          ) : conductoresFiltrados.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-5 py-16 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                <Users size={25} />
+              </div>
+              <h3 className="mt-4 font-semibold text-slate-800">
+                No se encontraron conductores
+              </h3>
+              <p className="mt-1 text-sm text-slate-500">
+                {busqueda || filtroEstado !== "todos"
+                  ? "Prueba con otra búsqueda o cambia el filtro."
+                  : "Todavía no hay conductores registrados."}
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="tabla min-w-200">
+                  <thead>
+                    <tr>
+                      <th>Conductor</th>
+                      <th>Puesto</th>
+                      <th>Licencia</th>
+                      <th>Fecha de registro</th>
+                      <th className="text-right">Acciones</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  </thead>
 
-          <div className="border-t border-slate-100 px-6 py-4 text-xs text-slate-500">
-            Mostrando {conductoresFiltrados.length} de {conductores.length} conductores
-          </div>
+                  <tbody className="divide-y divide-slate-100">
+                    {conductoresFiltrados.map((conductor) => (
+                      <tr
+                        key={conductor.id}
+                        className="transition hover:bg-slate-50/70"
+                      >
+                        {/* CONDUCTOR */}
+                        <td>
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-sm font-semibold text-teal-700">
+                              {conductor.nombre.charAt(0).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-semibold text-slate-800">
+                                {conductor.nombre}
+                              </p>
+                              <p className="text-xs text-slate-400">
+                                C.I. {conductor.cedula}
+                              </p>
+                              <span
+                                className={`badge mt-1 px-2 py-0.5 font-medium ${
+                                  conductor.activo
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : "bg-slate-100 text-slate-600"
+                                }`}
+                              >
+                                {conductor.activo ? "Activo" : "Inactivo"}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* PUESTO */}
+                        <td className="text-slate-600">{conductor.puesto}</td>
+
+                        {/* LICENCIA */}
+                        <td>
+                          <p className="font-medium text-slate-800">
+                            {conductor.tipo_licencia
+                              ? `Tipo ${conductor.tipo_licencia}`
+                              : "No registrada"}
+                          </p>
+                          <p className="text-xs text-slate-400">
+                            Vigencia:{" "}
+                            {conductor.vigencia_licencia
+                              ? formatoFecha(conductor.vigencia_licencia)
+                              : "No registrada"}
+                          </p>
+                          {conductor.activo && (
+                            <EtiquetaVigencia fecha={conductor.vigencia_licencia} />
+                          )}
+                        </td>
+
+                        {/* REGISTRO */}
+                        <td className="text-sm text-slate-600">
+                          {formatoFecha(conductor.created_at)}
+                        </td>
+
+                        {/* ACCIONES */}
+                        <td>
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => abrirEdicion(conductor)}
+                              title="Editar conductor"
+                              className={claseAccion}
+                            >
+                              <Pencil size={16} />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => void cambiarEstado(conductor)}
+                              disabled={cambiandoEstado === conductor.id}
+                              title={
+                                conductor.activo
+                                  ? "Desactivar conductor"
+                                  : "Activar conductor"
+                              }
+                              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                                conductor.activo
+                                  ? "border-slate-200 text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                  : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                              }`}
+                            >
+                              {cambiandoEstado === conductor.id ? (
+                                <Loader2 size={16} className="animate-spin" />
+                              ) : (
+                                <Power size={16} />
+                              )}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="border-t border-slate-100 px-6 py-4 text-xs text-slate-500">
+                Mostrando {conductoresFiltrados.length} de {conductores.length} conductores
+              </div>
+            </>
+          )}
         </section>
       </div>
 
@@ -723,7 +765,7 @@ export default function ConductoresPage() {
                       cedula: e.target.value.replace(/\D/g, "").slice(0, 10),
                     })
                   }
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                   placeholder="Ej. 0701234567"
                 />
                 <p className="mt-1 text-xs text-slate-400">
@@ -749,7 +791,7 @@ export default function ConductoresPage() {
                       nombre: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                   placeholder="Nombre y apellidos del conductor"
                 />
               </div>
@@ -773,7 +815,7 @@ export default function ConductoresPage() {
                       puesto: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                   placeholder="Ej. Conductor institucional"
                 />
               </div>
@@ -793,7 +835,7 @@ export default function ConductoresPage() {
                       tipo_licencia: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                 >
                   <option value="">Selecciona una categoría</option>
                   {["A", "A1", "B", "C", "C1", "D", "D1", "E", "E1", "F", "G"].map(
@@ -822,7 +864,7 @@ export default function ConductoresPage() {
                       vigencia_licencia: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                 />
 
                 <p className="mt-1 text-xs text-slate-400">
@@ -841,7 +883,7 @@ export default function ConductoresPage() {
                   type="button"
                   onClick={cerrarModal}
                   disabled={guardando}
-                  className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+                  className="btn btn-secundario"
                 >
                   Cancelar
                 </button>
@@ -849,7 +891,7 @@ export default function ConductoresPage() {
                 <button
                   type="submit"
                   disabled={guardando}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="btn btn-primario"
                 >
                   {guardando ? (
                     <>

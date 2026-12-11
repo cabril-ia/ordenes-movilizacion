@@ -3,29 +3,31 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { useConfirmar } from "@/components/ConfirmDialog";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
-  ArrowLeft,
   Users,
   UserPlus,
   Search,
   RefreshCw,
   ShieldCheck,
   UserRound,
-  Clock,
   Pencil,
   Power,
   X,
   Save,
   Loader2,
+  UserCog,
+  CheckCircle2,
+  XCircle,
 } from "lucide-react";
 
 type Usuario = {
   id: string;
   nombre: string;
   email: string;
-  rol: "administrador" | "operador" | "aprobador";
+  rol: "administrador" | "operador";
   activo: boolean;
   created_at: string;
 };
@@ -42,6 +44,9 @@ export default function UsuariosPage() {
 
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [busqueda, setBusqueda] = useState("");
+  const [filtroEstado, setFiltroEstado] = useState<
+    "activos" | "inactivos" | "todos"
+  >("activos");
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [mensaje, setMensaje] = useState("");
@@ -131,11 +136,16 @@ export default function UsuariosPage() {
   const usuariosFiltrados = usuarios.filter((usuario) => {
     const termino = busqueda.toLowerCase();
 
-    return (
+    const coincideBusqueda =
       usuario.nombre.toLowerCase().includes(termino) ||
       usuario.email.toLowerCase().includes(termino) ||
-      usuario.rol.toLowerCase().includes(termino)
-    );
+      usuario.rol.toLowerCase().includes(termino);
+
+    const coincideEstado =
+      filtroEstado === "todos" ||
+      (filtroEstado === "activos" ? usuario.activo : !usuario.activo);
+
+    return coincideBusqueda && coincideEstado;
   });
 
   const totalActivos = usuarios.filter((usuario) => usuario.activo).length;
@@ -153,20 +163,18 @@ export default function UsuariosPage() {
     const roles = {
       administrador: "Administrador",
       operador: "Operador",
-      aprobador: "Aprobador",
     };
 
-    return roles[rol];
+    return roles[rol] ?? rol;
   };
 
   const colorRol = (rol: Usuario["rol"]) => {
     const colores = {
       administrador: "bg-purple-50 text-purple-700",
       operador: "bg-blue-50 text-blue-700",
-      aprobador: "bg-teal-50 text-teal-700",
     };
 
-    return colores[rol];
+    return colores[rol] ?? "bg-slate-100 text-slate-600";
   };
 
   const abrirEdicion = (usuario: Usuario) => {
@@ -248,10 +256,12 @@ export default function UsuariosPage() {
     }
   };
 
+  const pedirConfirmacion = useConfirmar();
+
   const cambiarEstado = async (usuario: Usuario) => {
     const accion = usuario.activo ? "desactivar" : "activar";
 
-    const confirmado = window.confirm(
+    const confirmado = await pedirConfirmacion(
       `¿Estás seguro de que deseas ${accion} la cuenta de ${usuario.nombre}?`
     );
 
@@ -313,129 +323,143 @@ export default function UsuariosPage() {
     );
   }
 
+  const resumen = [
+    {
+      titulo: "Total de usuarios",
+      valor: usuarios.length,
+      icono: Users,
+      color: "text-teal-600",
+    },
+    {
+      titulo: "Usuarios activos",
+      valor: totalActivos,
+      icono: ShieldCheck,
+      color: "text-emerald-600",
+    },
+    {
+      titulo: "Usuarios inactivos",
+      valor: totalInactivos,
+      icono: UserRound,
+      color: "text-slate-400",
+    },
+  ];
+
+  const claseAccion =
+    "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700";
+
   return (
-    <main className="min-h-screen bg-slate-50 p-6 md:p-8">
-      <div className="mx-auto max-w-7xl space-y-7">
+    <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-6">
         <Breadcrumbs />
 
-        {/* Encabezado */}
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-800 md:text-3xl">
-              Gestión de usuarios
-            </h1>
+        {/* ENCABEZADO */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+              <UserCog size={25} />
+            </div>
 
-            <p className="mt-1 text-sm text-slate-500">
-              Administra las cuentas y los permisos del sistema.
-            </p>
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900">
+                Usuarios
+              </h1>
+              <p className="text-sm text-slate-500">
+                Administra las cuentas y los permisos del sistema.
+              </p>
+            </div>
           </div>
 
-          <Link
-            href="/usuarios/nuevo"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700"
-          >
+          <Link href="/usuarios/nuevo" className="btn btn-primario">
             <UserPlus size={18} />
             Nuevo usuario
           </Link>
         </div>
 
-        {/* Mensajes */}
+        {/* MENSAJES */}
+        {error && (
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <div className="flex items-start gap-3">
+              <XCircle size={19} className="mt-0.5 shrink-0" />
+              <p>{error}</p>
+            </div>
+            <button
+              onClick={() => setError("")}
+              aria-label="Cerrar mensaje"
+              className="shrink-0 rounded p-0.5 transition hover:bg-red-100"
+            >
+              <X size={17} />
+            </button>
+          </div>
+        )}
+
         {mensaje && (
-          <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
-            <span>{mensaje}</span>
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 size={19} className="mt-0.5 shrink-0" />
+              <p>{mensaje}</p>
+            </div>
             <button
               onClick={() => setMensaje("")}
               aria-label="Cerrar mensaje"
+              className="shrink-0 rounded p-0.5 transition hover:bg-emerald-100"
             >
               <X size={17} />
             </button>
           </div>
         )}
 
-        {error && (
-          <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            <span>{error}</span>
-            <button
-              onClick={() => setError("")}
-              aria-label="Cerrar error"
-            >
-              <X size={17} />
-            </button>
-          </div>
-        )}
+        {/* RESUMEN */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {resumen.map((tarjeta) => {
+            const Icono = tarjeta.icono;
 
-        {/* Estadísticas */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500">Total de usuarios</p>
-                <p className="mt-2 text-3xl font-bold text-slate-800">
-                  {usuarios.length}
+            return (
+              <div
+                key={tarjeta.titulo}
+                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium text-slate-500">
+                    {tarjeta.titulo}
+                  </p>
+                  <Icono className={`shrink-0 ${tarjeta.color}`} size={21} />
+                </div>
+                <p className="mt-3 text-3xl font-bold text-slate-900">
+                  {cargando ? "—" : tarjeta.valor}
                 </p>
               </div>
-              <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
-                <Users size={23} />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500">Usuarios activos</p>
-                <p className="mt-2 text-3xl font-bold text-emerald-600">
-                  {totalActivos}
-                </p>
-              </div>
-              <div className="rounded-xl bg-emerald-50 p-3 text-emerald-600">
-                <ShieldCheck size={23} />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500">Usuarios inactivos</p>
-                <p className="mt-2 text-3xl font-bold text-slate-500">
-                  {totalInactivos}
-                </p>
-              </div>
-              <div className="rounded-xl bg-slate-100 p-3 text-slate-500">
-                <UserRound size={23} />
-              </div>
-            </div>
-          </div>
+            );
+          })}
         </div>
 
-        {/* Tabla */}
+        {/* LISTADO */}
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col justify-between gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-center">
-            <div>
-              <h2 className="font-semibold text-slate-800">
-                Usuarios registrados
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Listado de cuentas y roles asignados.
-              </p>
+          <div className="border-b border-slate-200 p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-semibold text-slate-900">
+                  Usuarios registrados
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Consulta las cuentas y los roles asignados.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={cargarUsuarios}
+                disabled={cargando}
+                className="btn btn-secundario"
+              >
+                <RefreshCw
+                  size={16}
+                  className={cargando ? "animate-spin" : ""}
+                />
+                Actualizar
+              </button>
             </div>
 
-            <button
-              onClick={cargarUsuarios}
-              disabled={cargando}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
-            >
-              <RefreshCw
-                size={16}
-                className={cargando ? "animate-spin" : ""}
-              />
-              Actualizar
-            </button>
-          </div>
-
-          <div className="border-b border-slate-100 p-5">
-            <div className="relative max-w-md">
+            <div className="relative mt-5">
               <Search
                 size={18}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -445,137 +469,166 @@ export default function UsuariosPage() {
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
                 placeholder="Buscar por nombre, correo o rol..."
-                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                className="campo w-full pl-10 pr-4"
               />
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {[
+                { valor: "activos", etiqueta: "Activos", total: totalActivos },
+                { valor: "inactivos", etiqueta: "Inactivos", total: totalInactivos },
+                { valor: "todos", etiqueta: "Todos", total: usuarios.length },
+              ].map((opcion) => {
+                const activo = filtroEstado === opcion.valor;
+
+                return (
+                  <button
+                    key={opcion.valor}
+                    type="button"
+                    onClick={() => setFiltroEstado(opcion.valor as "activos" | "inactivos" | "todos")}
+                    aria-pressed={activo}
+                    className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
+                      activo
+                        ? "bg-teal-700 text-white"
+                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {opcion.etiqueta}
+                    <span
+                      className={`rounded-full px-1.5 text-xs ${
+                        activo
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      {opcion.total}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-6 py-4 font-semibold">Usuario</th>
-                  <th className="px-6 py-4 font-semibold">Rol</th>
-                  <th className="px-6 py-4 font-semibold">Estado</th>
-                  <th className="px-6 py-4 font-semibold">Registro</th>
-                  <th className="px-6 py-4 text-right font-semibold">
-                    Acciones
-                  </th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-slate-100">
-                {cargando ? (
-                  <tr>
-                    <td colSpan={5} className="px-6 py-12 text-center text-slate-500">
-                      <Loader2 className="mx-auto mb-2 animate-spin" size={22} />
-                      Cargando usuarios...
-                    </td>
-                  </tr>
-                ) : usuariosFiltrados.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-6 py-12 text-center">
-                      <Users size={30} className="mx-auto mb-2 text-slate-300" />
-                      <p className="font-medium text-slate-600">
-                        No se encontraron usuarios
-                      </p>
-                      <p className="mt-1 text-xs text-slate-400">
-                        Prueba con otro término de búsqueda.
-                      </p>
-                    </td>
-                  </tr>
-                ) : (
-                  usuariosFiltrados.map((usuario) => (
-                    <tr
-                      key={usuario.id}
-                      className="transition hover:bg-slate-50"
-                    >
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-50 font-semibold text-teal-700">
-                            {usuario.nombre.charAt(0).toUpperCase()}
-                          </div>
-
-                          <div>
-                            <p className="font-semibold text-slate-800">
-                              {usuario.nombre}
-                            </p>
-                            <p className="mt-0.5 text-xs text-slate-500">
-                              {usuario.email || "Correo no disponible"}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="px-6 py-4">
-                        <span
-                          className={`rounded-full px-3 py-1.5 text-xs font-semibold ${colorRol(usuario.rol)}`}
-                        >
-                          {nombreRol(usuario.rol)}
-                        </span>
-                      </td>
-
-                      <td className="px-6 py-4">
-                        {usuario.activo ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            Activo
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-                            <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
-                            Inactivo
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="px-6 py-4 text-slate-500">
-                        <span className="inline-flex items-center gap-2">
-                          <Clock size={14} />
-                          {formatoFecha(usuario.created_at)}
-                        </span>
-                      </td>
-
-                      <td className="px-6 py-4">
-                        <div className="flex justify-end gap-2">
-                          <button
-                            onClick={() => abrirEdicion(usuario)}
-                            title="Editar usuario"
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700"
-                          >
-                            <Pencil size={14} />
-                            Editar
-                          </button>
-
-                          <button
-                            onClick={() => cambiarEstado(usuario)}
-                            disabled={cambiandoEstado === usuario.id}
-                            title={usuario.activo ? "Desactivar usuario" : "Activar usuario"}
-                            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
-                              usuario.activo
-                                ? "border-red-200 text-red-600 hover:bg-red-50"
-                                : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                            }`}
-                          >
-                            {cambiandoEstado === usuario.id ? (
-                              <Loader2 size={14} className="animate-spin" />
-                            ) : (
-                              <Power size={14} />
-                            )}
-                            {usuario.activo ? "Desactivar" : "Activar"}
-                          </button>
-                        </div>
-                      </td>
+          {cargando ? (
+            <div className="flex flex-col items-center justify-center py-16 text-slate-500">
+              <Loader2 size={30} className="animate-spin text-teal-600" />
+              <p className="mt-3 text-sm">Cargando usuarios...</p>
+            </div>
+          ) : usuariosFiltrados.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-5 py-16 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                <UserCog size={25} />
+              </div>
+              <h3 className="mt-4 font-semibold text-slate-800">
+                No se encontraron usuarios
+              </h3>
+              <p className="mt-1 text-sm text-slate-500">
+                {busqueda || filtroEstado !== "todos"
+                  ? "Prueba con otra búsqueda o cambia el filtro."
+                  : "Todavía no hay usuarios registrados."}
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="tabla min-w-175">
+                  <thead>
+                    <tr>
+                      <th>Usuario</th>
+                      <th>Rol</th>
+                      <th>Fecha de registro</th>
+                      <th className="text-right">Acciones</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  </thead>
 
-          <div className="border-t border-slate-100 px-6 py-4 text-xs text-slate-500">
-            Mostrando {usuariosFiltrados.length} de {usuarios.length} usuarios
-          </div>
+                  <tbody className="divide-y divide-slate-100">
+                    {usuariosFiltrados.map((usuario) => (
+                      <tr
+                        key={usuario.id}
+                        className="transition hover:bg-slate-50/70"
+                      >
+                        {/* USUARIO */}
+                        <td>
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-sm font-semibold text-teal-700">
+                              {usuario.nombre.charAt(0).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-semibold text-slate-800">
+                                {usuario.nombre}
+                              </p>
+                              <p className="text-xs text-slate-400">
+                                {usuario.email || "Correo no disponible"}
+                              </p>
+                              <span
+                                className={`badge mt-1 px-2 py-0.5 font-medium ${
+                                  usuario.activo
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : "bg-slate-100 text-slate-600"
+                                }`}
+                              >
+                                {usuario.activo ? "Activo" : "Inactivo"}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* ROL */}
+                        <td>
+                          <span className={`badge ${colorRol(usuario.rol)}`}>
+                            {nombreRol(usuario.rol)}
+                          </span>
+                        </td>
+
+                        {/* REGISTRO */}
+                        <td className="text-sm text-slate-600">
+                          {formatoFecha(usuario.created_at)}
+                        </td>
+
+                        {/* ACCIONES */}
+                        <td>
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => abrirEdicion(usuario)}
+                              title="Editar usuario"
+                              className={claseAccion}
+                            >
+                              <Pencil size={16} />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => cambiarEstado(usuario)}
+                              disabled={cambiandoEstado === usuario.id}
+                              title={usuario.activo ? "Desactivar usuario" : "Activar usuario"}
+                              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                                usuario.activo
+                                  ? "border-slate-200 text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                  : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                              }`}
+                            >
+                              {cambiandoEstado === usuario.id ? (
+                                <Loader2 size={16} className="animate-spin" />
+                              ) : (
+                                <Power size={16} />
+                              )}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex flex-col gap-1 border-t border-slate-100 px-6 py-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+                <span>
+                  Mostrando {usuariosFiltrados.length} de {usuarios.length} usuarios
+                </span>
+              </div>
+            </>
+          )}
         </section>
       </div>
 
@@ -620,7 +673,7 @@ export default function UsuariosPage() {
                       nombre: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                   placeholder="Nombre del usuario"
                 />
               </div>
@@ -652,11 +705,10 @@ export default function UsuariosPage() {
                       rol: e.target.value as Usuario["rol"],
                     })
                   }
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                 >
                   <option value="administrador">Administrador</option>
                   <option value="operador">Operador</option>
-                  <option value="aprobador">Aprobador</option>
                 </select>
               </div>
 
@@ -712,7 +764,7 @@ export default function UsuariosPage() {
                   type="button"
                   onClick={cerrarEdicion}
                   disabled={guardando}
-                  className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+                  className="btn btn-secundario"
                 >
                   Cancelar
                 </button>
@@ -720,7 +772,7 @@ export default function UsuariosPage() {
                 <button
                   type="submit"
                   disabled={guardando}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="btn btn-primario"
                 >
                   {guardando ? (
                     <>

@@ -11,7 +11,6 @@ import {
   CarFront,
   Clock3,
   MapPin,
-  FileText,
   CheckCircle2,
   XCircle,
   Ban,
@@ -29,7 +28,6 @@ import { createClient } from "@/lib/supabase/client";
 // =====================================================
 
 type EstadoOrden =
-  | "borrador"
   | "pendiente"
   | "aprobada"
   | "rechazada"
@@ -89,11 +87,6 @@ const aparienciaEstado: Record<
   EstadoOrden,
   { etiqueta: string; clases: string; icono: typeof Clock3 }
 > = {
-  borrador: {
-    etiqueta: "Borrador",
-    clases: "bg-slate-100 text-slate-700",
-    icono: FileText,
-  },
   pendiente: {
     etiqueta: "Pendiente de aprobación",
     clases: "bg-amber-50 text-amber-700",
@@ -465,58 +458,6 @@ function DetalleOrdenContenido() {
     }
   }
 
-  async function manejarEnvio() {
-    setErrorAccion("");
-    setMensajeAccion("");
-
-    try {
-      setProcesandoAccion(true);
-
-      const respuesta = await fetch(`/api/ordenes/${ordenId}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          accion: "enviar",
-        }),
-      });
-
-      const resultado = await respuesta.json();
-
-      if (!respuesta.ok) {
-        throw new Error(
-          resultado.error || "No se pudo enviar la orden para aprobación."
-        );
-      }
-
-      const respuestaDetalle = await fetch(`/api/ordenes/${ordenId}`, {
-        cache: "no-store",
-      });
-
-      const datosDetalle = await respuestaDetalle.json();
-
-      if (!respuestaDetalle.ok || !datosDetalle.data?.orden) {
-        throw new Error(
-          "La orden se envió, pero no se pudo actualizar su información."
-        );
-      }
-
-      setOrden(datosDetalle.data.orden);
-      setHistorial(datosDetalle.data.historial ?? []);
-
-      setMensajeAccion("La orden se envió para aprobación correctamente.");
-    } catch (err) {
-      setErrorAccion(
-        err instanceof Error
-          ? err.message
-          : "Ocurrió un error al enviar la orden."
-      );
-    } finally {
-      setProcesandoAccion(false);
-    }
-  }
-
   async function manejarAnulacion() {
     const motivo = motivoAnulacion.trim();
 
@@ -615,9 +556,6 @@ function DetalleOrdenContenido() {
   const IconoEstado = estado.icono;
   const esPendienteAdmin =
     orden.estado === "pendiente" && rolUsuario === "administrador";
-  const esBorradorOperador =
-    orden.estado === "borrador" &&
-    (rolUsuario === "operador" || rolUsuario === "administrador");
 
   return (
     <>
@@ -733,16 +671,16 @@ function DetalleOrdenContenido() {
         <FormatoOrdenImpresion orden={orden} esCopia />
       </div>
 
-      <div className="min-h-screen bg-slate-50 p-3 md:p-6 print:hidden">
-        <div className="mx-auto max-w-7xl space-y-4">
+      <div className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8 print:hidden">
+        <div className="mx-auto max-w-7xl space-y-5">
           <Breadcrumbs />
 
-          {/* ENCABEZADO COMPACTO */}
-          <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          {/* ENCABEZADO */}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <span className="rounded-lg bg-teal-100 p-2 text-teal-700">
-                <ClipboardList size={20} />
-              </span>
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+                <ClipboardList size={25} />
+              </div>
 
               <div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -750,7 +688,7 @@ function DetalleOrdenContenido() {
                     Orden N.º {orden.numero_orden}
                   </h1>
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-xs font-semibold ${estado.clases}`}
+                    className={`badge ${estado.clases}`}
                   >
                     <IconoEstado size={14} />
                     {estado.etiqueta}
@@ -774,7 +712,7 @@ function DetalleOrdenContenido() {
                     setMensajeAccion("");
                   }}
                   disabled={procesandoAccion}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="btn btn-peligro btn-sm"
                 >
                   <Trash2 size={15} />
                   Anular
@@ -785,7 +723,7 @@ function DetalleOrdenContenido() {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-800"
+                  className="btn btn-primario btn-sm"
                 >
                   <Printer size={15} />
                   Generar PDF
@@ -1082,7 +1020,7 @@ function DetalleOrdenContenido() {
                         maxLength={1000}
                         rows={2}
                         placeholder="Comentario opcional..."
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                        className="campo w-full text-xs"
                       />
                     </div>
 
@@ -1128,44 +1066,6 @@ function DetalleOrdenContenido() {
                       </button>
                     </div>
                   </div>
-                </section>
-              )}
-
-              {/* ACCIÓN PARA ENVIAR BORRADOR A APROBACIÓN */}
-              {esBorradorOperador && (
-                <section className="rounded-xl border border-amber-200 bg-white p-4 shadow-sm">
-                  <h2 className="text-sm font-semibold text-slate-900">
-                    Enviar orden para aprobación
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Verifica los datos antes de enviarla a revisión.
-                  </p>
-
-                  <button
-                    type="button"
-                    onClick={manejarEnvio}
-                    disabled={procesandoAccion}
-                    className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {procesandoAccion ? (
-                      <Loader2 size={15} className="animate-spin" />
-                    ) : (
-                      <CheckCircle2 size={15} />
-                    )}
-                    Enviar a aprobación
-                  </button>
-
-                  {errorAccion && (
-                    <div className="mt-2.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                      {errorAccion}
-                    </div>
-                  )}
-
-                  {mensajeAccion && (
-                    <div className="mt-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
-                      {mensajeAccion}
-                    </div>
-                  )}
                 </section>
               )}
 
@@ -1287,7 +1187,7 @@ function DetalleOrdenContenido() {
                 maxLength={1000}
                 placeholder="Escribe el motivo por el cual se anula esta orden..."
                 disabled={procesandoAccion}
-                className="w-full resize-none rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-100"
+                className="campo w-full resize-none"
               />
 
               <p className="mt-1 text-right text-xs text-slate-400">
@@ -1318,7 +1218,7 @@ function DetalleOrdenContenido() {
                   disabled={
                     procesandoAccion || motivoAnulacion.trim().length < 3
                   }
-                  className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="btn btn-peligro"
                 >
                   {procesandoAccion ? (
                     <>

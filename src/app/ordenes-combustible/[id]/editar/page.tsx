@@ -3,16 +3,15 @@
 import {
   Suspense,
   useEffect,
-  useRef,
   useState,
   type FormEvent,
 } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import SemaforoCombustible from "@/components/SemaforoCombustible";
 import { createClient } from "@/lib/supabase/client";
 import {
-  ClipboardList,
   Save,
   Loader2,
   UserRound,
@@ -42,6 +41,21 @@ type Vehiculo = {
   tipo_vehiculo_id: string | null;
   tipos_vehiculo: TipoVehiculo | TipoVehiculo[] | null;
   activo: boolean;
+};
+
+type CompraCombustible = {
+  id: string;
+  numero_compra: string;
+  activo: boolean;
+};
+
+type TicketCombustible = {
+  id: string;
+  numero_ticket: number;
+  cantidad_galones: number;
+  activo: boolean;
+  estado_ticket: "disponible" | "reservado" | "utilizado";
+  orden_id?: string | null;
 };
 
 function generarTarjeta(nombre: string, fecha: string): string {
@@ -76,8 +90,10 @@ function obtenerTipoVehiculo(vehiculo?: Vehiculo) {
 
 type OrdenCombustible = {
   id: string;
+  compra_combustible_id: string;
+  ticket_combustible_id: string;
   numero_solicitud: number | string;
-  numero_orden_combustible: string;
+  numero_compra: string;
   numero_ticket: string;
   conductor_responsable_id: string;
   conductor_tanqueo_id: string;
@@ -121,24 +137,20 @@ function EditarOrdenCombustibleContenido() {
   const [noEditable, setNoEditable] = useState("");
 
   const [fecha, setFecha] = useState("");
-  const [numeroOrdenCombustible, setNumeroOrdenCombustible] = useState("");
-  const [numeroTicket, setNumeroTicket] = useState("");
+
+  const [compras, setCompras] = useState<CompraCombustible[]>([]);
+  const [compraCombustibleId, setCompraCombustibleId] = useState("");
+  const [tickets, setTickets] = useState<TicketCombustible[]>([]);
+  const [ticketCombustibleId, setTicketCombustibleId] = useState("");
+  const [cargandoTickets, setCargandoTickets] = useState(false);
+  const [ticketOriginalId, setTicketOriginalId] = useState("");
 
   const [conductorResponsableId, setConductorResponsableId] = useState("");
   const [conductorTanqueoId, setConductorTanqueoId] = useState("");
   const [vehiculoId, setVehiculoId] = useState("");
 
   const [kilometraje, setKilometraje] = useState("");
-  const [kilometrajeMinimo, setKilometrajeMinimo] = useState<number | null>(
-    null
-  );
-  const [consultandoKilometraje, setConsultandoKilometraje] = useState(false);
-  const [kilometrajeConsultado, setKilometrajeConsultado] = useState(false);
-
-  const [cantidadGalones, setCantidadGalones] = useState("");
   const [galonesTanque, setGalonesTanque] = useState("0");
-
-  const vehiculoIdActual = useRef("");
 
   const conductorTanqueoSeleccionado = conductores.find(
     (item) => item.id === conductorTanqueoId
@@ -148,9 +160,72 @@ function EditarOrdenCombustibleContenido() {
     (item) => item.id === vehiculoId
   );
 
+  const ticketSeleccionado = tickets.find(
+    (item) => item.id === ticketCombustibleId
+  );
+
   const tarjeta = conductorTanqueoSeleccionado
     ? generarTarjeta(conductorTanqueoSeleccionado.nombre, fecha)
     : "";
+
+  function manejarCambioTicket(nuevoTicketId: string) {
+    setTicketCombustibleId(nuevoTicketId);
+    setError("");
+  }
+
+  async function manejarCambioCompra(
+    nuevaCompraId: string,
+    ticketPermitidoId = ticketOriginalId
+  ) {
+    setCompraCombustibleId(nuevaCompraId);
+    setTicketCombustibleId("");
+    setTickets([]);
+    setError("");
+
+    if (!nuevaCompraId) {
+      setCargandoTickets(false);
+      return;
+    }
+
+    try {
+      setCargandoTickets(true);
+
+      const respuesta = await fetch(
+        `/api/tickets-combustible?compra_id=${nuevaCompraId}&estado=activas`,
+        { cache: "no-store" }
+      );
+
+      const resultado = await respuesta.json();
+
+      if (!respuesta.ok) {
+        throw new Error(
+          resultado.error ?? "No se pudieron cargar los tickets."
+        );
+      }
+
+      const listaTickets: TicketCombustible[] =
+        resultado.tickets ?? [];
+
+      setTickets(
+        listaTickets
+          .filter(
+            (ticket) =>
+              ticket.activo &&
+              (ticket.estado_ticket === "disponible" ||
+                ticket.id === ticketPermitidoId)
+          )
+          .sort((a, b) => a.numero_ticket - b.numero_ticket)
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Ocurrió un error al cargar los tickets."
+      );
+    } finally {
+      setCargandoTickets(false);
+    }
+  }
 
   useEffect(() => {
     async function verificarAcceso() {
@@ -202,16 +277,36 @@ function EditarOrdenCombustibleContenido() {
         setCargandoCatalogos(true);
         setError("");
 
-        const [respuestaConductores, respuestaVehiculos, respuestaOrden] =
-          await Promise.all([
-            fetch("/api/conductores", { cache: "no-store" }),
-            fetch("/api/vehiculos", { cache: "no-store" }),
-            fetch(`/api/ordenes-combustible/${ordenId}`, {
-              cache: "no-store",
-            }),
-          ]);
+        const [
+          respuestaConductores,
+          respuestaVehiculos,
+          respuestaOrden,
+          respuestaCompras,
+        ] = await Promise.all([
+          fetch("/api/conductores", { cache: "no-store" }),
+          fetch("/api/vehiculos", { cache: "no-store" }),
+          fetch(`/api/ordenes-combustible/${ordenId}`, {
+            cache: "no-store",
+          }),
+          fetch("/api/compras-combustible?estado=activas", {
+            cache: "no-store",
+          }),
+        ]);
 
         const datosOrden = await respuestaOrden.json();
+
+        const datosCompras = await respuestaCompras.json();
+
+        if (!respuestaCompras.ok) {
+          throw new Error(
+            datosCompras.error ?? "No se pudieron cargar las compras de combustible."
+          );
+        }
+
+        const listaCompras: CompraCombustible[] =
+          datosCompras.compras ?? [];
+
+        setCompras(listaCompras.filter((item) => item.activo));
 
         if (!respuestaOrden.ok || !datosOrden.data) {
           throw new Error(
@@ -237,18 +332,22 @@ function EditarOrdenCombustibleContenido() {
 
         setNumeroSolicitud(String(orden.numero_solicitud));
         setFecha(orden.fecha);
-        setNumeroOrdenCombustible(orden.numero_orden_combustible ?? "");
-        setNumeroTicket(orden.numero_ticket ?? "");
+
+        setCompraCombustibleId(orden.compra_combustible_id);
+        setTicketOriginalId(orden.ticket_combustible_id);
+
+        await manejarCambioCompra(
+          orden.compra_combustible_id,
+          orden.ticket_combustible_id
+        );
+
+        setTicketCombustibleId(orden.ticket_combustible_id);
+
         setConductorResponsableId(orden.conductor_responsable_id);
         setConductorTanqueoId(orden.conductor_tanqueo_id);
-        vehiculoIdActual.current = orden.vehiculo_id;
         setVehiculoId(orden.vehiculo_id);
         setKilometraje(String(orden.kilometraje ?? ""));
-        setCantidadGalones(String(orden.cantidad_galones ?? ""));
         setGalonesTanque(String(orden.galones_tanque ?? "0"));
-        // El kilometraje guardado ya fue validado; el servidor
-        // vuelve a validarlo al guardar.
-        setKilometrajeConsultado(true);
 
         if (!respuestaConductores.ok) {
           throw new Error("No se pudieron cargar los conductores.");
@@ -285,58 +384,9 @@ function EditarOrdenCombustibleContenido() {
     void cargarCatalogos();
   }, [verificandoAcceso, ordenId, rol, usuarioId]);
 
-  async function manejarCambioVehiculo(nuevoVehiculoId: string) {
-    vehiculoIdActual.current = nuevoVehiculoId;
+  function manejarCambioVehiculo(nuevoVehiculoId: string) {
     setVehiculoId(nuevoVehiculoId);
-    setKilometraje("");
-    setKilometrajeMinimo(null);
     setError("");
-    setKilometrajeConsultado(false);
-
-    if (!nuevoVehiculoId) {
-      setConsultandoKilometraje(false);
-      return;
-    }
-
-    try {
-      setConsultandoKilometraje(true);
-
-      const respuesta = await fetch(
-        `/api/vehiculos/${nuevoVehiculoId}/ultimo-kilometraje`,
-        { cache: "no-store" }
-      );
-
-      const resultado = await respuesta.json();
-
-      if (nuevoVehiculoId !== vehiculoIdActual.current) return;
-
-      if (!respuesta.ok) {
-        throw new Error(
-          resultado.error ?? "No se pudo consultar el kilometraje."
-        );
-      }
-
-      setKilometrajeConsultado(true);
-
-      if (resultado.kilometraje !== null) {
-        const ultimo = Number(resultado.kilometraje);
-
-        setKilometrajeMinimo(ultimo);
-        setKilometraje(String(ultimo));
-      }
-    } catch (err) {
-      if (nuevoVehiculoId === vehiculoIdActual.current) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "No se pudo consultar el kilometraje."
-        );
-      }
-    } finally {
-      if (nuevoVehiculoId === vehiculoIdActual.current) {
-        setConsultandoKilometraje(false);
-      }
-    }
   }
 
   async function manejarEnvio(event: FormEvent<HTMLFormElement>) {
@@ -344,60 +394,38 @@ function EditarOrdenCombustibleContenido() {
 
     if (
       !fecha ||
-      !numeroOrdenCombustible.trim() ||
-      !numeroTicket.trim() ||
       !conductorResponsableId ||
       !conductorTanqueoId ||
       !vehiculoId ||
-      kilometraje === "" ||
-      cantidadGalones === "" ||
       galonesTanque === ""
     ) {
       setError("Completa todos los campos obligatorios.");
       return;
     }
 
-    const kilometrajeNumero = Number(kilometraje);
-    const cantidadNumero = Number(cantidadGalones);
-    const tanqueNumero = Number(galonesTanque);
+    if (!compraCombustibleId) {
+      setError("Selecciona una compra de combustible.");
+      return;
+    }
+
+    if (!ticketCombustibleId || !ticketSeleccionado) {
+      setError("Selecciona un ticket disponible.");
+      return;
+    }
 
     if (
-      !Number.isFinite(kilometrajeNumero) ||
-      kilometrajeNumero < 0
+      kilometraje.trim() === "" ||
+      !Number.isFinite(Number(kilometraje)) ||
+      Number(kilometraje) < 0
     ) {
-      setError("Ingresa un kilometraje válido y no negativo.");
+      setError("Ingresa un kilometraje válido.");
       return;
     }
 
-    if (!Number.isFinite(cantidadNumero) || cantidadNumero <= 0) {
-      setError("La cantidad de galones debe ser mayor que cero.");
-      return;
-    }
+    const tanqueNumero = Number(galonesTanque);
 
     if (!Number.isFinite(tanqueNumero) || tanqueNumero < 0) {
       setError("Los galones en el tanque no pueden ser negativos.");
-      return;
-    }
-
-    if (consultandoKilometraje) {
-      setError("Espera a que termine la consulta del kilometraje.");
-      return;
-    }
-
-    if (!kilometrajeConsultado) {
-      setError(
-        "No se pudo verificar el último kilometraje. Vuelve a seleccionar el vehículo."
-      );
-      return;
-    }
-
-    if (
-      kilometrajeMinimo !== null &&
-      kilometrajeNumero < kilometrajeMinimo
-    ) {
-      setError(
-        `El kilometraje no puede ser menor a ${kilometrajeMinimo.toFixed(2)} km.`
-      );
       return;
     }
 
@@ -412,15 +440,14 @@ function EditarOrdenCombustibleContenido() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          fecha,
-          numero_orden_combustible: numeroOrdenCombustible.trim(),
-          numero_ticket: numeroTicket.trim(),
+          compra_combustible_id: compraCombustibleId,
+          ticket_combustible_id: ticketCombustibleId,
           conductor_responsable_id: conductorResponsableId,
           conductor_tanqueo_id: conductorTanqueoId,
           vehiculo_id: vehiculoId,
-          kilometraje: kilometrajeNumero,
-          cantidad_galones: cantidadNumero,
+          kilometraje: Number(kilometraje),
           galones_tanque: tanqueNumero,
+          fecha,
         }),
       });
 
@@ -449,24 +476,25 @@ function EditarOrdenCombustibleContenido() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-6">
-      <div className="mx-auto max-w-6xl space-y-4">
+    <div className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl space-y-5">
         <Breadcrumbs />
 
-        <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="flex items-center gap-2 text-lg font-bold text-slate-800 md:text-xl">
-              <ClipboardList className="text-teal-700" size={20} />
-              Editar orden de combustible
-            </h1>
-            <p className="text-xs text-slate-500">
-              Modifica los datos de la solicitud N.º {numeroSolicitud || "—"}.
-            </p>
-          </div>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+              <Fuel size={25} />
+            </div>
 
-          <span className="w-fit rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold text-teal-700">
-            Edición de combustible
-          </span>
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900">
+                Editar orden de combustible
+              </h1>
+              <p className="text-sm text-slate-500">
+                Modifica los datos de la solicitud N.º {numeroSolicitud || "—"}.
+              </p>
+            </div>
+          </div>
         </div>
 
         {error && (
@@ -518,71 +546,6 @@ function EditarOrdenCombustibleContenido() {
           <form onSubmit={manejarEnvio} className="space-y-4">
             <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
-                <CalendarDays className="text-teal-700" size={17} />
-                <h2 className="text-sm font-semibold text-slate-800">
-                  Información general
-                </h2>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Fecha de la orden *
-                  </label>
-                  <input
-                    type="date"
-                    value={fecha}
-                    onChange={(e) => setFecha(e.target.value)}
-                    required
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Número de orden de combustible *
-                  </label>
-                  <input
-                    value={numeroOrdenCombustible}
-                    onChange={(e) => setNumeroOrdenCombustible(e.target.value)}
-                    required
-                    maxLength={100}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Número de ticket *
-                  </label>
-                  <input
-                    value={numeroTicket}
-                    onChange={(e) => setNumeroTicket(e.target.value)}
-                    required
-                    maxLength={100}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Tarjeta (automática)
-                  </label>
-                  <input
-                    value={tarjeta}
-                    readOnly
-                    placeholder="XX-MM-DD"
-                    className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-semibold text-teal-800 outline-none"
-                  />
-                  <p className="mt-1 text-xs text-slate-500">
-                    Se genera con el conductor de tanqueo.
-                  </p>
-                </div>
-              </div>
-            </section>
-
-            <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
                 <UserRound className="text-teal-700" size={17} />
                 <h2 className="text-sm font-semibold text-slate-800">
                   Conductores responsables
@@ -598,7 +561,7 @@ function EditarOrdenCombustibleContenido() {
                     value={conductorResponsableId}
                     onChange={(e) => setConductorResponsableId(e.target.value)}
                     required
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="campo w-full"
                   >
                     <option value="">
                       Selecciona el conductor responsable
@@ -619,7 +582,7 @@ function EditarOrdenCombustibleContenido() {
                     value={conductorTanqueoId}
                     onChange={(e) => setConductorTanqueoId(e.target.value)}
                     required
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="campo w-full"
                   >
                     <option value="">Selecciona el conductor de tanqueo</option>
                     {conductores.map((item) => (
@@ -655,7 +618,7 @@ function EditarOrdenCombustibleContenido() {
                     value={vehiculoId}
                     onChange={(e) => manejarCambioVehiculo(e.target.value)}
                     required
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="campo w-full"
                   >
                     <option value="">Selecciona un vehículo</option>
                     {vehiculos.map((item) => (
@@ -734,7 +697,7 @@ function EditarOrdenCombustibleContenido() {
                   </label>
                   <input
                     type="number"
-                    min={kilometrajeMinimo ?? 0}
+                    min="0"
                     step="0.01"
                     value={kilometraje}
                     onChange={(e) => {
@@ -743,34 +706,22 @@ function EditarOrdenCombustibleContenido() {
                     }}
                     required
                     placeholder="Ej. 125430"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="campo w-full"
                   />
-                  {consultandoKilometraje && (
-                    <p className="mt-1 text-xs text-teal-700">
-                      Consultando kilometraje...
-                    </p>
-                  )}
-                  {kilometrajeMinimo !== null && (
-                    <p className="mt-1 text-xs text-teal-700">
-                      Mínimo permitido:{" "}
-                      <strong>{kilometrajeMinimo.toFixed(2)} km</strong>
-                    </p>
-                  )}
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Cantidad de galones *
+                  <label className="mb-1 block text-sm font-medium text-slate-700">
+                    Cantidad de galones
                   </label>
+
                   <input
                     type="number"
-                    min="0.01"
-                    step="0.01"
-                    value={cantidadGalones}
-                    onChange={(e) => setCantidadGalones(e.target.value)}
-                    required
-                    placeholder="Ej. 15.50"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    value={
+                      ticketSeleccionado ? ticketSeleccionado.cantidad_galones : ""
+                    }
+                    readOnly
+                    className="w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2.5 text-sm text-slate-600 outline-none"
                   />
                 </div>
 
@@ -786,16 +737,121 @@ function EditarOrdenCombustibleContenido() {
                     onChange={(e) => setGalonesTanque(e.target.value)}
                     required
                     placeholder="Ej. 5.00"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="campo w-full"
                   />
                 </div>
               </div>
             </section>
 
+            <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
+                <CalendarDays className="text-teal-700" size={17} />
+                <h2 className="text-sm font-semibold text-slate-800">
+                  Compra, ticket y fecha
+                </h2>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Fecha de la orden *
+                  </label>
+                  <input
+                    type="date"
+                    value={fecha}
+                    onChange={(e) => setFecha(e.target.value)}
+                    required
+                    className="campo w-full"
+                  />
+                </div>
+
+                {/* COMPRA DE COMBUSTIBLE */}
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">
+                    Compra de combustible *
+                  </label>
+
+                  <select
+                    value={compraCombustibleId}
+                    onChange={(e) => manejarCambioCompra(e.target.value)}
+                    disabled={guardando || cargandoCatalogos}
+                    className="campo w-full"
+                    required
+                  >
+                    <option value="">Seleccionar compra</option>
+
+                    {compras.map((compra) => (
+                      <option key={compra.id} value={compra.id}>
+                        {compra.numero_compra}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* TICKET DE COMBUSTIBLE */}
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-slate-700">
+                    Ticket de combustible *
+                  </label>
+
+                  <select
+                    value={ticketCombustibleId}
+                    onChange={(e) => manejarCambioTicket(e.target.value)}
+                    disabled={
+                      !compraCombustibleId || cargandoTickets || guardando
+                    }
+                    className="campo w-full"
+                    required
+                  >
+                    <option value="">
+                      {cargandoTickets
+                        ? "Cargando tickets..."
+                        : "Seleccionar ticket"}
+                    </option>
+
+                    {tickets.map((ticket) => (
+                      <option key={ticket.id} value={ticket.id}>
+                        Ticket {ticket.numero_ticket} —{" "}
+                        {Number(ticket.cantidad_galones).toFixed(2)} galones
+                        {ticket.id === ticketOriginalId ? " (Actual)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Tarjeta (automática)
+                  </label>
+                  <input
+                    value={tarjeta}
+                    readOnly
+                    placeholder="XX-MM-DD"
+                    className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-semibold text-teal-800 outline-none"
+                  />
+                  <p className="mt-1 text-xs text-slate-500">
+                    Se genera con el conductor de tanqueo.
+                  </p>
+                </div>
+              </div>
+
+              <SemaforoCombustible
+                numeroCompra={
+                  compras.find((item) => item.id === compraCombustibleId)
+                    ?.numero_compra ?? null
+                }
+                galones={tickets.reduce(
+                  (total, ticket) => total + Number(ticket.cantidad_galones || 0),
+                  0
+                )}
+                cargando={cargandoTickets}
+              />
+            </section>
+
             <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
               <Link
                 href="/ordenes-combustible"
-                className="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-center text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                className="btn btn-secundario btn-sm"
               >
                 Cancelar
               </Link>
@@ -804,13 +860,15 @@ function EditarOrdenCombustibleContenido() {
                 type="submit"
                 disabled={
                   guardando ||
-                  consultandoKilometraje ||
-                  (!!vehiculoId && !kilometrajeConsultado) ||
                   cargandoCatalogos ||
+                  cargandoTickets ||
                   conductores.length === 0 ||
-                  vehiculos.length === 0
+                  vehiculos.length === 0 ||
+                  compras.length === 0 ||
+                  !ticketCombustibleId ||
+                  !!noEditable
                 }
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-6 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn btn-primario btn-sm"
               >
                 {guardando ? (
                   <>

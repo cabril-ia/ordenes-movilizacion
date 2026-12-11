@@ -8,19 +8,35 @@ import { createClient } from "@/lib/supabase/server";
 // =====================================================
 
 const crearOrdenCombustibleSchema = z.object({
-  numero_orden_combustible: z
+  compra_combustible_id: z
     .string()
-    .trim()
-    .min(1, "Ingresa el número de orden de combustible."),
-  numero_ticket: z.string().trim().min(1, "Ingresa el número de ticket."),
+    .uuid("Selecciona una compra de combustible."),
 
-  conductor_responsable_id: z.string().uuid("Selecciona el conductor responsable."),
-  conductor_tanqueo_id: z.string().uuid("Selecciona el conductor de tanqueo."),
-  vehiculo_id: z.string().uuid("Selecciona un vehículo."),
+  ticket_combustible_id: z
+    .string()
+    .uuid("Selecciona un ticket disponible."),
 
-  kilometraje: z.coerce.number().finite().min(0, "El kilometraje no puede ser negativo."),
-  cantidad_galones: z.coerce.number().finite().positive("La cantidad de galones debe ser mayor que cero."),
-  galones_tanque: z.coerce.number().finite().min(0, "Los galones en el tanque no pueden ser negativos."),
+  conductor_responsable_id: z
+    .string()
+    .uuid("Selecciona el conductor responsable."),
+
+  conductor_tanqueo_id: z
+    .string()
+    .uuid("Selecciona el conductor de tanqueo."),
+
+  vehiculo_id: z
+    .string()
+    .uuid("Selecciona un vehículo."),
+
+  kilometraje: z.coerce
+    .number()
+    .finite()
+    .min(0, "El kilometraje no puede ser negativo."),
+
+  galones_tanque: z.coerce
+    .number()
+    .finite()
+    .min(0, "Los galones en el tanque no pueden ser negativos."),
 
   fecha: z.string().date("La fecha no es válida."),
 });
@@ -119,7 +135,16 @@ export async function GET() {
 
     const { data, error } = await supabase
       .from("ordenes_combustible")
-      .select("*")
+      .select(`
+        *,
+        compra:compras_combustible (
+          numero_compra
+        ),
+        ticket:tickets_combustible (
+          numero_ticket,
+          cantidad_galones
+        )
+      `)
       .order("fecha", { ascending: false })
       .order("created_at", { ascending: false });
 
@@ -132,8 +157,25 @@ export async function GET() {
       );
     }
 
+    const ordenes = (data ?? []).map((orden) => {
+      const compra = Array.isArray(orden.compra)
+        ? orden.compra[0]
+        : orden.compra;
+
+      const ticket = Array.isArray(orden.ticket)
+        ? orden.ticket[0]
+        : orden.ticket;
+
+      return {
+        ...orden,
+        numero_compra: compra?.numero_compra ?? "",
+        numero_ticket: ticket?.numero_ticket ?? null,
+        cantidad_galones: ticket?.cantidad_galones ?? 0,
+      };
+    });
+
     return NextResponse.json(
-      { data: data ?? [] },
+      { data: ordenes },
       {
         status: 200,
         headers: {
@@ -175,6 +217,69 @@ export async function POST(request: Request) {
     }
 
     const datos = validacion.data;
+
+    // -------------------------------------------------
+    // Validar compra de combustible
+    // -------------------------------------------------
+
+    const { data: compra, error: compraError } = await supabase
+      .from("compras_combustible")
+      .select("id, numero_compra, activo")
+      .eq("id", datos.compra_combustible_id)
+      .maybeSingle();
+
+    if (compraError || !compra || !compra.activo) {
+      return NextResponse.json(
+        { error: "La compra de combustible no existe o está inactiva." },
+        { status: 400 }
+      );
+    }
+
+    // -------------------------------------------------
+    // Validar ticket seleccionado
+    // -------------------------------------------------
+
+    const { data: ticket, error: ticketError } = await supabase
+      .from("tickets_combustible")
+      .select("id, numero_ticket, cantidad_galones, compra_combustible_id, activo")
+      .eq("id", datos.ticket_combustible_id)
+      .eq("compra_combustible_id", compra.id)
+      .maybeSingle();
+
+    if (ticketError || !ticket || !ticket.activo) {
+      return NextResponse.json(
+        { error: "El ticket no existe, está inactivo o no pertenece a la compra seleccionada." },
+        { status: 400 }
+      );
+    }
+
+    // -------------------------------------------------
+    // Verificar que el ticket esté disponible
+    // -------------------------------------------------
+
+    const { data: ordenExistente, error: ordenExistenteError } =
+      await supabase
+        .from("ordenes_combustible")
+        .select("id")
+        .eq("ticket_combustible_id", ticket.id)
+        .in("estado", ["pendiente", "aprobada"])
+        .maybeSingle();
+
+    if (ordenExistenteError) {
+      console.error("Error al verificar disponibilidad del ticket:", ordenExistenteError);
+
+      return NextResponse.json(
+        { error: "No se pudo verificar la disponibilidad del ticket." },
+        { status: 500 }
+      );
+    }
+
+    if (ordenExistente) {
+      return NextResponse.json(
+        { error: "El ticket seleccionado ya está reservado o utilizado en otra orden." },
+        { status: 409 }
+      );
+    }
 
     // -------------------------------------------------
     // Consultar conductores
@@ -236,37 +341,6 @@ export async function POST(request: Request) {
     }
 
     // -------------------------------------------------
-    // Validar último kilometraje
-    // -------------------------------------------------
-
-    const { data: ultimoKilometraje, error: kilometrajeError } =
-      await supabase.rpc("obtener_ultimo_kilometraje_vehiculo", {
-        p_vehiculo_id: datos.vehiculo_id,
-        p_orden_id: null,
-      });
-
-    if (kilometrajeError) {
-      console.error("Error al validar kilometraje:", kilometrajeError);
-
-      return NextResponse.json(
-        { error: "No se pudo validar el último kilometraje del vehículo." },
-        { status: 500 }
-      );
-    }
-
-    if (
-      ultimoKilometraje !== null &&
-      datos.kilometraje < Number(ultimoKilometraje)
-    ) {
-      return NextResponse.json(
-        {
-          error: `El kilometraje ingresado (${datos.kilometraje}) no puede ser inferior al último registrado (${ultimoKilometraje}).`,
-        },
-        { status: 400 }
-      );
-    }
-
-    // -------------------------------------------------
     // Generar tarjeta desde conductor de tanqueo
     // -------------------------------------------------
 
@@ -296,8 +370,8 @@ export async function POST(request: Request) {
     const { data: orden, error: insertError } = await supabase
       .from("ordenes_combustible")
       .insert({
-        numero_orden_combustible: datos.numero_orden_combustible,
-        numero_ticket: datos.numero_ticket,
+        compra_combustible_id: compra.id,
+        ticket_combustible_id: ticket.id,
 
         conductor_responsable_id: conductorResponsable.id,
         nombre_conductor_responsable: conductorResponsable.nombre,
@@ -313,7 +387,6 @@ export async function POST(request: Request) {
         placa: vehiculo.placa,
 
         kilometraje: datos.kilometraje,
-        cantidad_galones: datos.cantidad_galones,
         galones_tanque: datos.galones_tanque,
 
         tarjeta,

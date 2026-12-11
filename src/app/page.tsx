@@ -1,17 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import {
-  LayoutDashboard,
   FileText,
-  Fuel,
   Users,
   UserRound,
   CarFront,
   Tags,
+  Receipt,
   Map,
   UserCog,
   Plus,
@@ -19,8 +18,6 @@ import {
   Clock3,
   CheckCircle2,
   XCircle,
-  Truck,
-  LogOut,
   ClipboardList,
   FileSpreadsheet,
   RefreshCw,
@@ -39,24 +36,6 @@ type Orden = {
   nombre_ruta?: string | null;
   estado: string;
 };
-
-const menuBase = [
-  {
-    label: "Panel principal",
-    icon: LayoutDashboard,
-    href: "/",
-  },
-  {
-    label: "Órdenes de Movilización",
-    icon: FileText,
-    href: "/ordenes",
-  },
-  {
-    label: "Órdenes de Combustible",
-    icon: Fuel,
-    href: "/ordenes-combustible",
-  },
-];
 
 const menuAdministrador = [
   {
@@ -78,6 +57,11 @@ const menuAdministrador = [
     label: "Tipos de vehículos",
     icon: Tags,
     href: "/tipos-vehiculo",
+  },
+  {
+    label: "Compras de combustible",
+    icon: Receipt,
+    href: "/compras-combustible",
   },
   {
     label: "Rutas",
@@ -103,10 +87,6 @@ const menuAdministrador = [
 
 function StatusBadge({ status }: { status: string }) {
   const estados: Record<string, { label: string; style: string }> = {
-    borrador: {
-      label: "Borrador",
-      style: "bg-slate-100 text-slate-700",
-    },
     pendiente: {
       label: "Pendiente",
       style: "bg-amber-50 text-amber-700",
@@ -121,7 +101,7 @@ function StatusBadge({ status }: { status: string }) {
     },
     anulada: {
       label: "Anulada",
-      style: "bg-gray-100 text-gray-600",
+      style: "bg-slate-200 text-slate-600",
     },
   };
 
@@ -132,7 +112,7 @@ function StatusBadge({ status }: { status: string }) {
 
   return (
     <span
-      className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${estado.style}`}
+      className={`badge ${estado.style}`}
     >
       {estado.label}
     </span>
@@ -151,7 +131,6 @@ function formatearFecha(fecha: string) {
 
 export default function Home() {
   const router = useRouter();
-  const pathname = usePathname();
 
   const [nombre, setNombre] = useState("Usuario");
   const [rol, setRol] = useState<Rol | null>(null);
@@ -159,7 +138,6 @@ export default function Home() {
   const [loadingUser, setLoadingUser] = useState(true);
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [errorOrdenes, setErrorOrdenes] = useState("");
-  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     async function cargarPanel() {
@@ -237,43 +215,6 @@ export default function Home() {
     void cargarPanel();
   }, [router]);
 
-  async function cerrarSesion() {
-    setLoggingOut(true);
-
-    const supabase = createClient();
-    const { error } = await supabase.auth.signOut();
-
-    if (error) {
-      console.error("Error al cerrar sesión:", error.message);
-      setLoggingOut(false);
-      return;
-    }
-
-    router.replace("/login");
-    router.refresh();
-  }
-
-  const menuSecciones = [
-    {
-      titulo: "General",
-      items: menuBase,
-    },
-    {
-      titulo: "Administración",
-      items:
-        rol === "administrador"
-          ? menuAdministrador.slice(0, 5)
-          : [],
-    },
-    {
-      titulo: "Análisis",
-      items:
-        rol === "administrador"
-          ? menuAdministrador.slice(5)
-          : [],
-    },
-  ].filter((seccion) => seccion.items.length > 0);
-
   const estadisticas = [
     {
       title: "Órdenes registradas",
@@ -322,153 +263,14 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* NAVEGACIÓN LATERAL */}
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col bg-[#142D3B] text-white lg:flex">
-        <div className="flex h-20 items-center gap-3 border-b border-white/10 px-6">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500">
-            <Truck size={23} />
-          </div>
-
-          <div>
-            <h1 className="text-sm font-bold">MOVILIZACIÓN</h1>
-            <p className="text-xs text-slate-400">
-              Sistema institucional
-            </p>
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-3 py-6">
-          <nav className="space-y-7">
-            {menuSecciones.map((seccion) => (
-              <div key={seccion.titulo}>
-                <p className="mb-3 px-4 text-[10px] font-bold uppercase tracking-[2px] text-slate-400">
-                  {seccion.titulo}
-                </p>
-
-                <div className="space-y-1">
-                  {seccion.items.map((item) => {
-                    const Icon = item.icon;
-
-                    const activo =
-                      item.href === "/"
-                        ? pathname === "/"
-                        : pathname === item.href ||
-                          pathname.startsWith(`${item.href}/`);
-
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        className={`flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition ${
-                          activo
-                            ? "bg-teal-600 text-white shadow-sm"
-                            : "text-slate-300 hover:bg-white/10 hover:text-white"
-                        }`}
-                      >
-                        <Icon size={19} />
-                        {item.label}
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </nav>
-        </div>
-
-        <div className="mt-auto border-t border-white/10 p-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-700 font-bold">
-              {nombre.charAt(0).toUpperCase()}
-            </div>
-
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{nombre}</p>
-              <p className="text-xs capitalize text-slate-400">{rol}</p>
-            </div>
-          </div>
-        </div>
-      </aside>
-
-      {/* CONTENIDO PRINCIPAL */}
-      <main className="min-h-screen lg:ml-64">
-        {/* ENCABEZADO */}
-        <header className="sticky top-0 z-10 flex min-h-20 items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4 md:px-8">
-          <div>
-            <h2 className="text-lg font-bold text-slate-800">
-              Panel principal
-            </h2>
-            <p className="hidden text-xs text-slate-500 sm:block">
-              Gestión de órdenes de movilización
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-semibold text-slate-700">
-                {nombre}
-              </p>
-              <p className="text-xs capitalize text-slate-400">{rol}</p>
-            </div>
-
-            <button
-              onClick={cerrarSesion}
-              disabled={loggingOut}
-              className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-            >
-              <LogOut size={18} />
-              <span className="hidden sm:inline">
-                {loggingOut ? "Saliendo..." : "Salir"}
-              </span>
-            </button>
-          </div>
-        </header>
-
-        {/* NAVEGACIÓN MÓVIL */}
-        <nav className="space-y-4 border-b border-slate-200 bg-white px-5 py-4 lg:hidden">
-          {menuSecciones.map((seccion) => (
-            <div key={seccion.titulo}>
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[2px] text-slate-400">
-                {seccion.titulo}
-              </p>
-
-              <div className="flex flex-wrap gap-2">
-                {seccion.items.map((item) => {
-                  const Icon = item.icon;
-
-                  const activo =
-                    item.href === "/"
-                      ? pathname === "/"
-                      : pathname === item.href ||
-                        pathname.startsWith(`${item.href}/`);
-
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition ${
-                        activo
-                          ? "bg-teal-600 text-white"
-                          : "bg-slate-50 text-slate-600 hover:bg-slate-100"
-                      }`}
-                    >
-                      <Icon size={16} />
-                      {item.label}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
-
+      <main>
         {/* PANEL */}
         <div className="space-y-8 p-5 md:p-8">
           {/* BIENVENIDA */}
           <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
               <h3 className="text-2xl font-bold text-slate-800">
-                Bienvenido al sistema
+                Bienvenido, {nombre}
               </h3>
 
               <p className="mt-1 text-sm text-slate-500">
@@ -481,7 +283,7 @@ export default function Home() {
             {(rol === "administrador" || rol === "operador") && (
               <Link
                 href="/ordenes/nueva"
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700"
+                className="btn btn-primario"
               >
                 <Plus size={18} />
                 Nueva orden
@@ -617,16 +419,16 @@ export default function Home() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                <table className="tabla">
+                  <thead>
                     <tr>
-                      <th className="px-5 py-4">N.º Orden</th>
-                      <th className="px-5 py-4">Conductor</th>
-                      <th className="px-5 py-4">Vehículo</th>
-                      <th className="px-5 py-4">Destino</th>
-                      <th className="px-5 py-4">Fecha</th>
-                      <th className="px-5 py-4">Estado</th>
-                      <th className="px-5 py-4">Detalle</th>
+                      <th>N.º Orden</th>
+                      <th>Conductor</th>
+                      <th>Vehículo</th>
+                      <th>Destino</th>
+                      <th>Fecha</th>
+                      <th>Estado</th>
+                      <th>Detalle</th>
                     </tr>
                   </thead>
 
@@ -636,31 +438,31 @@ export default function Home() {
                         key={orden.id}
                         className="transition hover:bg-slate-50"
                       >
-                        <td className="whitespace-nowrap px-5 py-4 font-semibold text-teal-700">
+                        <td className="whitespace-nowrap font-semibold text-teal-700">
                           {orden.numero_orden}
                         </td>
 
-                        <td className="whitespace-nowrap px-5 py-4 font-medium text-slate-700">
+                        <td className="whitespace-nowrap font-medium text-slate-700">
                           {orden.nombre_conductor || "—"}
                         </td>
 
-                        <td className="whitespace-nowrap px-5 py-4 text-slate-600">
+                        <td className="whitespace-nowrap text-slate-600">
                           {orden.placa_vehiculo || "—"}
                         </td>
 
-                        <td className="whitespace-nowrap px-5 py-4 text-slate-600">
+                        <td className="whitespace-nowrap text-slate-600">
                           {orden.destino || orden.nombre_ruta || "—"}
                         </td>
 
-                        <td className="whitespace-nowrap px-5 py-4 text-slate-500">
+                        <td className="whitespace-nowrap text-slate-500">
                           {formatearFecha(orden.fecha)}
                         </td>
 
-                        <td className="whitespace-nowrap px-5 py-4">
+                        <td className="whitespace-nowrap">
                           <StatusBadge status={orden.estado} />
                         </td>
 
-                        <td className="whitespace-nowrap px-5 py-4">
+                        <td className="whitespace-nowrap">
                           <Link
                             href={`/ordenes/${orden.id}`}
                             className="font-semibold text-teal-700 hover:text-teal-900"

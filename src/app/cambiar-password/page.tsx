@@ -135,7 +135,7 @@ export default function CambiarPasswordPage() {
                 autoComplete="new-password"
                 required
                 disabled={cargando}
-                className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-12 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
+                className="campo w-full pl-10 pr-12"
               />
 
               <button
@@ -166,7 +166,7 @@ export default function CambiarPasswordPage() {
               autoComplete="new-password"
               required
               disabled={cargando}
-              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
+              className="campo w-full"
             />
           </div>
 
@@ -197,7 +197,7 @@ export default function CambiarPasswordPage() {
           <button
             type="submit"
             disabled={cargando}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 py-3 font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="btn btn-primario w-full"
           >
             {cargando ? (
               <>

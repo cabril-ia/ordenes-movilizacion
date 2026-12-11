@@ -3,18 +3,16 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { useConfirmar } from "@/components/ConfirmDialog";
 import { createClient } from "@/lib/supabase/client";
 import {
-  ArrowLeft,
   Users,
   UserPlus,
   Search,
   RefreshCw,
   ShieldCheck,
   UserRound,
-  Clock,
   Pencil,
   Power,
   X,
@@ -24,6 +22,8 @@ import {
   BriefcaseBusiness,
   Building2,
   Phone,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
 
 type Funcionario = {
@@ -52,6 +52,9 @@ export default function FuncionariosPage() {
 
   const [funcionarios, setFuncionarios] = useState<Funcionario[]>([]);
   const [busqueda, setBusqueda] = useState("");
+  const [filtroEstado, setFiltroEstado] = useState<
+    "activos" | "inactivos" | "todos"
+  >("activos");
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [mensaje, setMensaje] = useState("");
@@ -145,14 +148,19 @@ export default function FuncionariosPage() {
   const funcionariosFiltrados = funcionarios.filter((funcionario) => {
     const termino = busqueda.toLowerCase();
 
-    return (
+    const coincideBusqueda =
       funcionario.nombre.toLowerCase().includes(termino) ||
       funcionario.cedula.includes(termino) ||
       funcionario.cargo.toLowerCase().includes(termino) ||
       (funcionario.unidad_administrativa ?? "")
         .toLowerCase()
-        .includes(termino)
-    );
+        .includes(termino);
+
+    const coincideEstado =
+      filtroEstado === "todos" ||
+      (filtroEstado === "activos" ? funcionario.activo : !funcionario.activo);
+
+    return coincideBusqueda && coincideEstado;
   });
 
   const totalActivos = funcionarios.filter(
@@ -300,10 +308,12 @@ export default function FuncionariosPage() {
     }
   };
 
+  const pedirConfirmacion = useConfirmar();
+
   const cambiarEstado = async (funcionario: Funcionario) => {
     const accion = funcionario.activo ? "desactivar" : "activar";
 
-    const confirmado = window.confirm(
+    const confirmado = await pedirConfirmacion(
       `¿Estás seguro de que deseas ${accion} a ${funcionario.nombre}?`
     );
 
@@ -367,40 +377,69 @@ export default function FuncionariosPage() {
     );
   }
 
+  const resumen = [
+    {
+      titulo: "Total de funcionarios",
+      valor: funcionarios.length,
+      icono: UserRound,
+      color: "text-teal-600",
+    },
+    {
+      titulo: "Funcionarios activos",
+      valor: totalActivos,
+      icono: ShieldCheck,
+      color: "text-emerald-600",
+    },
+    {
+      titulo: "Funcionarios inactivos",
+      valor: totalInactivos,
+      icono: Users,
+      color: "text-slate-400",
+    },
+  ];
+
+  const claseAccion =
+    "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700";
+
   return (
-    <main className="min-h-screen bg-slate-50 p-6 md:p-8">
-      <div className="mx-auto max-w-7xl space-y-7">
+    <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-6">
         <Breadcrumbs />
 
-        {/* Encabezado */}
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-        
-            <h1 className="text-2xl font-bold text-slate-800 md:text-3xl">
-              Gestión de funcionarios
-            </h1>
+        {/* ENCABEZADO */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+              <UserRound size={25} />
+            </div>
 
-            <p className="mt-1 text-sm text-slate-500">
-              Administra los funcionarios que solicitan vehículos institucionales.
-            </p>
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900">
+                Funcionarios
+              </h1>
+              <p className="text-sm text-slate-500">
+                Administra los funcionarios solicitantes registrados en el sistema.
+              </p>
+            </div>
           </div>
 
-          <button
-            onClick={abrirNuevo}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700"
-          >
+          <button onClick={abrirNuevo} className="btn btn-primario">
             <UserPlus size={18} />
             Nuevo funcionario
           </button>
         </div>
 
-        {/* Mensajes */}
+        {/* MENSAJES */}
         {mensaje && (
-          <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
-            <span>{mensaje}</span>
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 size={19} className="mt-0.5 shrink-0" />
+              <p>{mensaje}</p>
+            </div>
             <button
               onClick={() => setMensaje("")}
               aria-label="Cerrar mensaje"
+              className="shrink-0 rounded p-0.5 transition hover:bg-emerald-100"
             >
               <X size={17} />
             </button>
@@ -408,96 +447,73 @@ export default function FuncionariosPage() {
         )}
 
         {error && !modalAbierto && (
-          <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            <span>{error}</span>
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <div className="flex items-start gap-3">
+              <AlertCircle size={19} className="mt-0.5 shrink-0" />
+              <p>{error}</p>
+            </div>
             <button
               onClick={() => setError("")}
               aria-label="Cerrar error"
+              className="shrink-0 rounded p-0.5 transition hover:bg-red-100"
             >
               <X size={17} />
             </button>
           </div>
         )}
 
-        {/* Estadísticas */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500">
-                  Total de funcionarios
-                </p>
-                <p className="mt-2 text-3xl font-bold text-slate-800">
-                  {funcionarios.length}
-                </p>
-              </div>
-              <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
-                <Users size={23} />
-              </div>
-            </div>
-          </div>
+        {/* RESUMEN */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {resumen.map((tarjeta) => {
+            const Icono = tarjeta.icono;
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500">
-                  Funcionarios activos
-                </p>
-                <p className="mt-2 text-3xl font-bold text-emerald-600">
-                  {totalActivos}
-                </p>
-              </div>
-              <div className="rounded-xl bg-emerald-50 p-3 text-emerald-600">
-                <ShieldCheck size={23} />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500">
-                  Funcionarios inactivos
-                </p>
-                <p className="mt-2 text-3xl font-bold text-slate-500">
-                  {totalInactivos}
+            return (
+              <div
+                key={tarjeta.titulo}
+                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium text-slate-500">
+                    {tarjeta.titulo}
+                  </p>
+                  <Icono className={`shrink-0 ${tarjeta.color}`} size={21} />
+                </div>
+                <p className="mt-3 text-3xl font-bold text-slate-900">
+                  {cargando ? "—" : tarjeta.valor}
                 </p>
               </div>
-              <div className="rounded-xl bg-slate-100 p-3 text-slate-500">
-                <UserRound size={23} />
-              </div>
-            </div>
-          </div>
+            );
+          })}
         </div>
 
-        {/* Tabla */}
+        {/* LISTADO */}
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col justify-between gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-center">
-            <div>
-              <h2 className="font-semibold text-slate-800">
-                Funcionarios registrados
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Listado de funcionarios y su información.
-              </p>
+          <div className="border-b border-slate-200 p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-semibold text-slate-900">
+                  Funcionarios registrados
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Consulta los funcionarios, su cargo y unidad administrativa.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void cargarFuncionarios()}
+                disabled={cargando}
+                className="btn btn-secundario"
+              >
+                <RefreshCw
+                  size={16}
+                  className={cargando ? "animate-spin" : ""}
+                />
+                Actualizar
+              </button>
             </div>
 
-            <button
-              onClick={() => void cargarFuncionarios()}
-              disabled={cargando}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
-            >
-              <RefreshCw
-                size={16}
-                className={cargando ? "animate-spin" : ""}
-              />
-              Actualizar
-            </button>
-          </div>
-
-          {/* Buscador */}
-          <div className="border-b border-slate-100 p-5">
-            <div className="relative max-w-md">
+            <div className="relative mt-5">
               <Search
                 size={18}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -507,160 +523,176 @@ export default function FuncionariosPage() {
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
                 placeholder="Buscar por cédula, nombre, cargo o unidad..."
-                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                className="campo w-full pl-10 pr-4"
               />
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {[
+                { valor: "activos", etiqueta: "Activos", total: totalActivos },
+                { valor: "inactivos", etiqueta: "Inactivos", total: totalInactivos },
+                { valor: "todos", etiqueta: "Todos", total: funcionarios.length },
+              ].map((opcion) => {
+                const activo = filtroEstado === opcion.valor;
+
+                return (
+                  <button
+                    key={opcion.valor}
+                    type="button"
+                    onClick={() =>
+                      setFiltroEstado(
+                        opcion.valor as "activos" | "inactivos" | "todos"
+                      )
+                    }
+                    aria-pressed={activo}
+                    className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
+                      activo
+                        ? "bg-teal-700 text-white"
+                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {opcion.etiqueta}
+                    <span
+                      className={`rounded-full px-1.5 text-xs ${
+                        activo
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      {opcion.total}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Contenido de la tabla */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-6 py-4 font-semibold">Funcionario</th>
-                  <th className="px-6 py-4 font-semibold">Cédula</th>
-                  <th className="px-6 py-4 font-semibold">Cargo</th>
-                  <th className="px-6 py-4 font-semibold">Unidad administrativa</th>
-                  <th className="px-6 py-4 font-semibold">Estado</th>
-                  <th className="px-6 py-4 font-semibold">Registro</th>
-                  <th className="px-6 py-4 text-right font-semibold">
-                    Acciones
-                  </th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-slate-100">
-                {cargando ? (
-                  <tr>
-                    <td
-                      colSpan={7}
-                      className="px-6 py-12 text-center text-slate-500"
-                    >
-                      <Loader2
-                        className="mx-auto mb-2 animate-spin"
-                        size={22}
-                      />
-                      Cargando funcionarios...
-                    </td>
-                  </tr>
-                ) : funcionariosFiltrados.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="px-6 py-12 text-center">
-                      <Users
-                        size={30}
-                        className="mx-auto mb-2 text-slate-300"
-                      />
-                      <p className="font-medium text-slate-600">
-                        No se encontraron funcionarios
-                      </p>
-                      <p className="mt-1 text-xs text-slate-400">
-                        Prueba con otro término de búsqueda.
-                      </p>
-                    </td>
-                  </tr>
-                ) : (
-                  funcionariosFiltrados.map((funcionario) => (
-                    <tr
-                      key={funcionario.id}
-                      className="transition hover:bg-slate-50"
-                    >
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-50 font-semibold text-teal-700">
-                            {funcionario.nombre.charAt(0).toUpperCase()}
-                          </div>
-
-                          <div>
-                            <p className="font-semibold text-slate-800">
-                              {funcionario.nombre}
-                            </p>
-                            <p className="mt-0.5 text-xs text-slate-500">
-                              Funcionario solicitante
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="px-6 py-4 font-medium text-slate-600">
-                        {funcionario.cedula}
-                      </td>
-
-                      <td className="px-6 py-4 text-slate-600">
-                        {funcionario.cargo}
-                      </td>
-
-                      <td className="px-6 py-4 text-slate-600">
-                        {funcionario.unidad_administrativa || "No registrada"}
-                      </td>
-
-                      <td className="px-6 py-4">
-                        {funcionario.activo ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            Activo
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-                            <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
-                            Inactivo
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="px-6 py-4 text-slate-500">
-                        <span className="inline-flex items-center gap-2">
-                          <Clock size={14} />
-                          {formatoFecha(funcionario.created_at)}
-                        </span>
-                      </td>
-
-                      <td className="px-6 py-4">
-                        <div className="flex justify-end gap-2">
-                          <button
-                            onClick={() => abrirEdicion(funcionario)}
-                            title="Editar funcionario"
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700"
-                          >
-                            <Pencil size={14} />
-                            Editar
-                          </button>
-
-                          <button
-                            onClick={() => void cambiarEstado(funcionario)}
-                            disabled={cambiandoEstado === funcionario.id}
-                            title={
-                              funcionario.activo
-                                ? "Desactivar funcionario"
-                                : "Activar funcionario"
-                            }
-                            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
-                              funcionario.activo
-                                ? "border-red-200 text-red-600 hover:bg-red-50"
-                                : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                            }`}
-                          >
-                            {cambiandoEstado === funcionario.id ? (
-                              <Loader2
-                                size={14}
-                                className="animate-spin"
-                              />
-                            ) : (
-                              <Power size={14} />
-                            )}
-                            {funcionario.activo ? "Desactivar" : "Activar"}
-                          </button>
-                        </div>
-                      </td>
+          {cargando ? (
+            <div className="flex flex-col items-center justify-center py-16 text-slate-500">
+              <Loader2 size={30} className="animate-spin text-teal-600" />
+              <p className="mt-3 text-sm">Cargando funcionarios...</p>
+            </div>
+          ) : funcionariosFiltrados.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-5 py-16 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                <UserRound size={25} />
+              </div>
+              <h3 className="mt-4 font-semibold text-slate-800">
+                No se encontraron funcionarios
+              </h3>
+              <p className="mt-1 text-sm text-slate-500">
+                {busqueda || filtroEstado !== "todos"
+                  ? "Prueba con otra búsqueda o cambia el filtro."
+                  : "Todavía no hay funcionarios registrados."}
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="tabla min-w-225">
+                  <thead>
+                    <tr>
+                      <th>Funcionario</th>
+                      <th>Cargo</th>
+                      <th>Unidad administrativa</th>
+                      <th>Fecha de registro</th>
+                      <th className="text-right">Acciones</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  </thead>
 
-          <div className="border-t border-slate-100 px-6 py-4 text-xs text-slate-500">
-            Mostrando {funcionariosFiltrados.length} de {funcionarios.length} funcionarios
-          </div>
+                  <tbody className="divide-y divide-slate-100">
+                    {funcionariosFiltrados.map((funcionario) => (
+                      <tr
+                        key={funcionario.id}
+                        className="transition hover:bg-slate-50/70"
+                      >
+                        {/* FUNCIONARIO */}
+                        <td>
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-sm font-semibold text-teal-700">
+                              {funcionario.nombre.charAt(0).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-semibold text-slate-800">
+                                {funcionario.nombre}
+                              </p>
+                              <p className="text-xs text-slate-400">
+                                C.I. {funcionario.cedula}
+                              </p>
+                              <span
+                                className={`badge mt-1 px-2 py-0.5 font-medium ${
+                                  funcionario.activo
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : "bg-slate-100 text-slate-600"
+                                }`}
+                              >
+                                {funcionario.activo ? "Activo" : "Inactivo"}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* CARGO */}
+                        <td className="text-slate-600">{funcionario.cargo}</td>
+
+                        {/* UNIDAD */}
+                        <td className="text-slate-600">
+                          {funcionario.unidad_administrativa || (
+                            <span className="text-slate-400">No registrada</span>
+                          )}
+                        </td>
+
+                        {/* REGISTRO */}
+                        <td className="text-sm text-slate-600">
+                          {formatoFecha(funcionario.created_at)}
+                        </td>
+
+                        {/* ACCIONES */}
+                        <td>
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => abrirEdicion(funcionario)}
+                              title="Editar funcionario"
+                              className={claseAccion}
+                            >
+                              <Pencil size={16} />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => void cambiarEstado(funcionario)}
+                              disabled={cambiandoEstado === funcionario.id}
+                              title={
+                                funcionario.activo
+                                  ? "Desactivar funcionario"
+                                  : "Activar funcionario"
+                              }
+                              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                                funcionario.activo
+                                  ? "border-slate-200 text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                  : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                              }`}
+                            >
+                              {cambiandoEstado === funcionario.id ? (
+                                <Loader2 size={16} className="animate-spin" />
+                              ) : (
+                                <Power size={16} />
+                              )}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="border-t border-slate-100 px-6 py-4 text-xs text-slate-500">
+                Mostrando {funcionariosFiltrados.length} de {funcionarios.length} funcionarios
+              </div>
+            </>
+          )}
         </section>
       </div>
 
@@ -714,7 +746,7 @@ export default function FuncionariosPage() {
                       cedula: e.target.value.replace(/\D/g, "").slice(0, 10),
                     })
                   }
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                   placeholder="Ej. 0701234567"
                 />
                 <p className="mt-1 text-xs text-slate-400">
@@ -740,7 +772,7 @@ export default function FuncionariosPage() {
                       nombre: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                   placeholder="Nombre y apellidos del funcionario"
                 />
               </div>
@@ -764,7 +796,7 @@ export default function FuncionariosPage() {
                       cargo: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                   placeholder="Ej. Director de área"
                 />
               </div>
@@ -786,7 +818,7 @@ export default function FuncionariosPage() {
                       unidad_administrativa: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                   placeholder="Ej. Dirección Administrativa"
                 />
               </div>
@@ -808,7 +840,7 @@ export default function FuncionariosPage() {
                       telefono: e.target.value,
                     })
                   }
-                  className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                   placeholder="Número de contacto"
                 />
               </div>
@@ -824,7 +856,7 @@ export default function FuncionariosPage() {
                   type="button"
                   onClick={cerrarModal}
                   disabled={guardando}
-                  className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+                  className="btn btn-secundario"
                 >
                   Cancelar
                 </button>
@@ -832,7 +864,7 @@ export default function FuncionariosPage() {
                 <button
                   type="submit"
                   disabled={guardando}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="btn btn-primario"
                 >
                   {guardando ? (
                     <>

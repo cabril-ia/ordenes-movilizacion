@@ -248,7 +248,7 @@ function EditarTipoVehiculoContenido() {
                 required
                 autoFocus
                 disabled={guardando}
-                className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm uppercase text-slate-800 outline-none transition placeholder:normal-case placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100 disabled:bg-slate-50"
+                className="campo w-full uppercase placeholder:normal-case"
               />
 
               <p className="mt-2 text-xs text-slate-500">
@@ -260,7 +260,7 @@ function EditarTipoVehiculoContenido() {
           <div className="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50 px-6 py-4 sm:flex-row sm:justify-end">
             <Link
               href="/tipos-vehiculo"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
+              className="btn btn-secundario"
             >
               <ArrowLeft size={17} />
               Cancelar
@@ -269,7 +269,7 @@ function EditarTipoVehiculoContenido() {
             <button
               type="submit"
               disabled={guardando || !tipo || nombre.trim().length < 2}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn btn-primario"
             >
               {guardando ? (
                 <>

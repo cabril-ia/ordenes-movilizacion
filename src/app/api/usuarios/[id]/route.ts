@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 
 const usuarioSchema = z.object({
   nombre: z.string().trim().min(2).max(100),
-  rol: z.enum(["administrador", "operador", "aprobador"]),
+  rol: z.enum(["administrador", "operador"]),
   activo: z.boolean(),
 });
 

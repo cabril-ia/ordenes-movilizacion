@@ -315,19 +315,15 @@ function EditarOrdenContenido() {
             );
           }
 
-          if (
-            ordenEncontrada.estado !== "borrador" &&
-            ordenEncontrada.estado !== "rechazada"
-          ) {
+          if (ordenEncontrada.estado !== "rechazada") {
             throw new Error(
-              "Solo puedes editar tus órdenes en estado borrador o rechazado."
+              "Solo puedes editar tus órdenes en estado rechazado."
             );
           }
         }
 
         if (perfil.rol === "administrador") {
           if (
-            ordenEncontrada.estado !== "borrador" &&
             ordenEncontrada.estado !== "pendiente" &&
             ordenEncontrada.estado !== "rechazada"
           ) {
@@ -518,7 +514,7 @@ function EditarOrdenContenido() {
 
           <Link
             href="/ordenes"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white hover:bg-teal-800"
+            className="btn btn-primario mt-6"
           >
             <ArrowLeft size={17} />
             Volver a órdenes
@@ -529,32 +525,33 @@ function EditarOrdenContenido() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+    <div className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl space-y-6">
         <Breadcrumbs />
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+              <ClipboardList size={25} />
+            </div>
 
-            <h1 className="flex items-center gap-3 text-2xl font-bold text-slate-800">
-              <span className="rounded-xl bg-teal-100 p-2 text-teal-700">
-                <ClipboardList size={25} />
-              </span>
-              Editar orden de movilización
-            </h1>
-
-            <p className="mt-2 text-sm text-slate-500">
-              Orden N.º {orden?.numero_orden}
-            </p>
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900">
+                Editar orden de movilización
+              </h1>
+              <p className="text-sm text-slate-500">
+                Orden N.º {orden?.numero_orden}
+              </p>
+            </div>
           </div>
-
-          <span className="w-fit rounded-full bg-amber-100 px-4 py-2 text-sm font-semibold text-amber-700">
-            {orden?.estado === "rechazada"
-              ? "Rechazada"
-              : orden?.estado === "pendiente"
-                ? "Pendiente"
-                : "Borrador"}
+          <span
+            className={`badge w-fit ${
+              orden?.estado === "rechazada"
+                ? "bg-red-50 text-red-700"
+                : "bg-amber-50 text-amber-700"
+            }`}
+          >
+            {orden?.estado === "rechazada" ? "Rechazada" : "Pendiente"}
           </span>
         </div>
 
@@ -599,7 +596,7 @@ function EditarOrdenContenido() {
                   value={fecha}
                   onChange={(e) => setFecha(e.target.value)}
                   required
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                 />
               </div>
 
@@ -615,7 +612,7 @@ function EditarOrdenContenido() {
                   }
                   required
                   maxLength={200}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                 />
               </div>
             </div>
@@ -644,7 +641,7 @@ function EditarOrdenContenido() {
                   value={funcionarioId}
                   onChange={(e) => setFuncionarioId(e.target.value)}
                   required
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                 >
                   <option value="">Selecciona un funcionario</option>
 
@@ -672,7 +669,7 @@ function EditarOrdenContenido() {
                   value={conductorId}
                   onChange={(e) => setConductorId(e.target.value)}
                   required
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                 >
                   <option value="">Selecciona un conductor</option>
 
@@ -703,7 +700,7 @@ function EditarOrdenContenido() {
                     manejarCambioVehiculo(e.target.value, ordenId)
                   }
                   required
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                 >
                   <option value="">Selecciona un vehículo</option>
 
@@ -775,7 +772,7 @@ function EditarOrdenContenido() {
                   value={horaSalida}
                   onChange={(e) => setHoraSalida(e.target.value)}
                   required
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                 />
               </div>
 
@@ -787,7 +784,7 @@ function EditarOrdenContenido() {
                   type="time"
                   value={horaLlegada}
                   onChange={(e) => setHoraLlegada(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                 />
               </div>
 
@@ -805,7 +802,7 @@ function EditarOrdenContenido() {
                     setError("");
                   }}
                   required
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                 />
 
                 {consultandoKilometraje && (
@@ -831,7 +828,7 @@ function EditarOrdenContenido() {
                   value={rutaId}
                   onChange={(e) => setRutaId(e.target.value)}
                   required
-                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full"
                 >
                   <option value="">Selecciona una ruta</option>
 
@@ -883,7 +880,7 @@ function EditarOrdenContenido() {
                   onChange={(e) => setObservaciones(e.target.value)}
                   rows={4}
                   maxLength={2000}
-                  className="w-full resize-y rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                  className="campo w-full resize-y"
                 />
               </div>
             </div>
@@ -892,7 +889,7 @@ function EditarOrdenContenido() {
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <Link
               href="/ordenes"
-              className="rounded-xl border border-slate-300 bg-white px-6 py-3 text-center text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+              className="btn btn-secundario"
             >
               Cancelar
             </Link>
@@ -904,7 +901,7 @@ function EditarOrdenContenido() {
                 consultandoKilometraje ||
                 (!!vehiculoId && !kilometrajeConsultado)
               }
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn btn-primario"
             >
               {guardando ? (
                 <>

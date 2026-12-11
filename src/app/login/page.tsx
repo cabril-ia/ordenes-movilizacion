@@ -91,7 +91,7 @@ export default function LoginPage() {
                   placeholder="nombre@institucion.gob.ec"
                   autoComplete="username"
                   required
-                  className="w-full rounded-lg border border-slate-300 bg-white py-3 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+                  className="campo w-full pl-10 pr-4"
                 />
               </div>
             </div>
@@ -117,7 +117,7 @@ export default function LoginPage() {
                   placeholder="Ingresa tu contraseña"
                   autoComplete="current-password"
                   required
-                  className="w-full rounded-lg border border-slate-300 bg-white py-3 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15"
+                  className="campo w-full pl-10 pr-4"
                 />
               </div>
             </div>
@@ -134,7 +134,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-lg bg-teal-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn btn-primario w-full"
             >
               {loading ? "Verificando..." : "Ingresar al sistema"}
             </button>

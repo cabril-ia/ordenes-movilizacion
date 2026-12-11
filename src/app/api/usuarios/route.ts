@@ -9,7 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 const usuarioSchema = z.object({
   email: z.string().trim().email("Correo electrónico no válido").max(254),
   nombre: z.string().trim().min(2, "El nombre es obligatorio").max(100),
-  rol: z.enum(["administrador", "operador", "aprobador"]),
+  rol: z.enum(["administrador", "operador"]),
   password: z.string().min(8, "La contraseña debe tener al menos 8 caracteres").max(72),
 });
 

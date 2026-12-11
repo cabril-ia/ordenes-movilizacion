@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import { EtiquetaVigencia, ResumenVencimientos } from "@/components/AvisoVigencia";
+import { useConfirmar } from "@/components/ConfirmDialog";
 import { createClient } from "@/lib/supabase/client";
 import {
-  ArrowLeft,
   Plus,
   Search,
   RefreshCw,
@@ -74,6 +74,9 @@ export default function VehiculosPage() {
   const [vehiculos, setVehiculos] = useState<Vehiculo[]>([]);
   const [tiposVehiculo, setTiposVehiculo] = useState<TipoVehiculo[]>([]);
   const [busqueda, setBusqueda] = useState("");
+  const [filtroEstado, setFiltroEstado] = useState<
+    "activos" | "inactivos" | "todos"
+  >("activos");
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [cambiandoEstado, setCambiandoEstado] = useState<string | null>(null);
@@ -174,10 +177,15 @@ export default function VehiculosPage() {
   const vehiculosFiltrados = useMemo(() => {
     const termino = busqueda.toLowerCase().trim();
 
-    if (!termino) return vehiculos;
+    return vehiculos.filter((vehiculo) => {
+      const coincideEstado =
+        filtroEstado === "todos" ||
+        (filtroEstado === "activos" ? vehiculo.activo : !vehiculo.activo);
 
-    return vehiculos.filter((vehiculo) =>
-      [
+      if (!coincideEstado) return false;
+      if (!termino) return true;
+
+      return [
         vehiculo.placa,
         vehiculo.registro,
         vehiculo.marca || "",
@@ -185,9 +193,9 @@ export default function VehiculosPage() {
         vehiculo.color || "",
         vehiculo.tipos_vehiculo?.nombre || "",
         vehiculo.anio_fabricacion?.toString() || "",
-      ].some((valor) => valor.toLowerCase().includes(termino))
-    );
-  }, [vehiculos, busqueda]);
+      ].some((valor) => valor.toLowerCase().includes(termino));
+    });
+  }, [vehiculos, busqueda, filtroEstado]);
 
   const totalVehiculos = vehiculos.length;
   const vehiculosActivos = vehiculos.filter((v) => v.activo).length;
@@ -318,10 +326,12 @@ export default function VehiculosPage() {
     }
   }
 
+  const pedirConfirmacion = useConfirmar();
+
   async function cambiarEstado(vehiculo: Vehiculo) {
     const accion = vehiculo.activo ? "desactivar" : "activar";
 
-    const confirmado = window.confirm(
+    const confirmado = await pedirConfirmacion(
       `¿Estás seguro de ${accion} el vehículo ${vehiculo.placa}?`
     );
 
@@ -384,302 +394,339 @@ export default function VehiculosPage() {
     );
   }
 
+  const resumen = [
+    {
+      titulo: "Total de vehículos",
+      valor: totalVehiculos,
+      icono: CarFront,
+      color: "text-teal-600",
+    },
+    {
+      titulo: "Vehículos activos",
+      valor: vehiculosActivos,
+      icono: CheckCircle2,
+      color: "text-emerald-600",
+    },
+    {
+      titulo: "Vehículos inactivos",
+      valor: vehiculosInactivos,
+      icono: XCircle,
+      color: "text-slate-400",
+    },
+  ];
+
+  const claseAccion =
+    "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700";
+
   return (
-    <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8">
+    <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <Breadcrumbs />
-        {/* Encabezado */}
+
+        {/* ENCABEZADO */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="mb-2 flex items-center gap-2 text-sm font-medium text-teal-700">
-              <CarFront size={17} />
-              Administración
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
+              <CarFront size={25} />
             </div>
 
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Vehículos
-            </h1>
-
-            <p className="mt-1 text-sm text-slate-500">
-              Administra el registro de vehículos institucionales.
-            </p>
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900">
+                Vehículos
+              </h1>
+              <p className="text-sm text-slate-500">
+                Administra el registro de vehículos institucionales.
+              </p>
+            </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => {
-                void cargarVehiculos();
-                void cargarTiposVehiculo();
-              }}
-              disabled={cargando}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
-            >
-              <RefreshCw
-                size={16}
-                className={cargando ? "animate-spin" : ""}
-              />
-              Actualizar
-            </button>
-
-            <button
-              onClick={abrirNuevo}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
-            >
-              <Plus size={18} />
-              Nuevo vehículo
-            </button>
-          </div>
+          <button onClick={abrirNuevo} className="btn btn-primario">
+            <Plus size={18} />
+            Nuevo vehículo
+          </button>
         </div>
 
-        {/* Mensajes */}
+        {/* MENSAJES */}
         {error && !modalAbierto && (
-          <div className="flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            <XCircle size={19} className="shrink-0" />
-            {error}
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <div className="flex items-start gap-3">
+              <XCircle size={19} className="mt-0.5 shrink-0" />
+              <p>{error}</p>
+            </div>
           </div>
         )}
 
         {mensaje && (
-          <div className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
-            <CheckCircle2 size={19} className="shrink-0" />
-            {mensaje}
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 size={19} className="mt-0.5 shrink-0" />
+              <p>{mensaje}</p>
+            </div>
           </div>
         )}
 
-        {/* Estadísticas */}
+        {/* RESUMEN */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-slate-500">
-                Total de vehículos
-              </p>
-              <div className="rounded-lg bg-blue-50 p-2 text-blue-700">
-                <CarFront size={20} />
-              </div>
-            </div>
-            <p className="mt-3 text-3xl font-bold text-slate-900">
-              {totalVehiculos}
-            </p>
-          </div>
+          {resumen.map((tarjeta) => {
+            const Icono = tarjeta.icono;
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-slate-500">
-                Vehículos activos
-              </p>
-              <div className="rounded-lg bg-emerald-50 p-2 text-emerald-700">
-                <CheckCircle2 size={20} />
+            return (
+              <div
+                key={tarjeta.titulo}
+                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-medium text-slate-500">
+                    {tarjeta.titulo}
+                  </p>
+                  <Icono className={`shrink-0 ${tarjeta.color}`} size={21} />
+                </div>
+                <p className="mt-3 text-3xl font-bold text-slate-900">
+                  {cargando ? "—" : tarjeta.valor}
+                </p>
               </div>
-            </div>
-            <p className="mt-3 text-3xl font-bold text-emerald-700">
-              {vehiculosActivos}
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-slate-500">
-                Vehículos inactivos
-              </p>
-              <div className="rounded-lg bg-red-50 p-2 text-red-700">
-                <XCircle size={20} />
-              </div>
-            </div>
-            <p className="mt-3 text-3xl font-bold text-red-700">
-              {vehiculosInactivos}
-            </p>
-          </div>
+            );
+          })}
         </div>
 
-        {/* Tabla */}
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-semibold text-slate-900">
-                Listado de vehículos
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
-                Consulta y administra los vehículos registrados.
-              </p>
+        {/* AVISO DE VENCIMIENTOS */}
+        {!cargando && (
+          <ResumenVencimientos
+            fechas={vehiculos
+              .filter((item) => item.activo)
+              .map((item) => item.vigencia_matricula)}
+            queVence="matrícula"
+            sujeto={["vehículo activo", "vehículos activos"]}
+          />
+        )}
+
+        {/* LISTADO */}
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="border-b border-slate-200 p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-semibold text-slate-900">
+                  Vehículos registrados
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Consulta y administra los vehículos registrados.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  void cargarVehiculos();
+                  void cargarTiposVehiculo();
+                }}
+                disabled={cargando}
+                className="btn btn-secundario"
+              >
+                <RefreshCw
+                  size={16}
+                  className={cargando ? "animate-spin" : ""}
+                />
+                Actualizar
+              </button>
             </div>
 
-            <div className="relative w-full sm:max-w-xs">
+            <div className="relative mt-5">
               <Search
-                size={17}
+                size={18}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
               />
               <input
                 type="text"
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar por placa, marca, modelo..."
-                className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                placeholder="Buscar por placa, registro, tipo, marca, modelo o color..."
+                className="campo w-full pl-10 pr-4"
               />
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {[
+                { valor: "activos", etiqueta: "Activos", total: vehiculosActivos },
+                { valor: "inactivos", etiqueta: "Inactivos", total: vehiculosInactivos },
+                { valor: "todos", etiqueta: "Todos", total: totalVehiculos },
+              ].map((opcion) => {
+                const activo = filtroEstado === opcion.valor;
+
+                return (
+                  <button
+                    key={opcion.valor}
+                    type="button"
+                    onClick={() => setFiltroEstado(opcion.valor as "activos" | "inactivos" | "todos")}
+                    aria-pressed={activo}
+                    className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
+                      activo
+                        ? "bg-teal-700 text-white"
+                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {opcion.etiqueta}
+                    <span
+                      className={`rounded-full px-1.5 text-xs ${
+                        activo
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      {opcion.total}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-212.5 text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
-                <tr>
-                  <th className="px-5 py-4 font-semibold">Vehículo</th>
-                  <th className="px-5 py-4 font-semibold">Registro</th>
-                  <th className="px-5 py-4 font-semibold">Vigencia matrícula</th>
-                  <th className="px-5 py-4 font-semibold">Fecha de registro</th>
-                  <th className="px-5 py-4 font-semibold">Estado</th>
-                  <th className="px-5 py-4 text-right font-semibold">
-                    Acciones
-                  </th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-slate-100">
-                {cargando ? (
-                  <tr>
-                    <td colSpan={6} className="px-5 py-12 text-center">
-                      <Loader2
-                        size={24}
-                        className="mx-auto animate-spin text-teal-700"
-                      />
-                      <p className="mt-2 text-sm text-slate-500">
-                        Cargando vehículos...
-                      </p>
-                    </td>
-                  </tr>
-                ) : vehiculosFiltrados.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-5 py-12 text-center">
-                      <CarFront
-                        size={30}
-                        className="mx-auto text-slate-300"
-                      />
-                      <p className="mt-2 font-medium text-slate-700">
-                        No se encontraron vehículos
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        {busqueda
-                          ? "Intenta con otra búsqueda."
-                          : "Registra el primer vehículo institucional."}
-                      </p>
-                    </td>
-                  </tr>
-                ) : (
-                  vehiculosFiltrados.map((vehiculo) => (
-                    <tr
-                      key={vehiculo.id}
-                      className="transition hover:bg-slate-50"
-                    >
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
-                            <CarFront size={20} />
-                          </div>
-                          <div>
-                            <p className="font-semibold text-slate-900">
-                              {vehiculo.placa}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                              {[vehiculo.marca, vehiculo.modelo]
-                                .filter(Boolean)
-                                .join(" ") || "Sin marca ni modelo"}
-                            </p>
-                            {vehiculo.tipos_vehiculo?.nombre && (
-                              <p className="mt-1 text-xs font-medium text-teal-700">
-                                Tipo: {vehiculo.tipos_vehiculo.nombre}
-                              </p>
-                            )}
-                            <p className="text-xs text-slate-400">
-                              {[vehiculo.anio_fabricacion, vehiculo.color]
-                                .filter(Boolean)
-                                .join(" · ") || "Sin detalles adicionales"}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="px-5 py-4 font-medium text-slate-700">
-                        {vehiculo.registro}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        {vehiculo.vigencia_matricula ? (
-                          <span className="font-medium text-slate-700">
-                            {formatoFecha(vehiculo.vigencia_matricula)}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">No registrada</span>
-                        )}
-                      </td>
-
-                      <td className="px-5 py-4 text-slate-600">
-                        {formatoFecha(vehiculo.created_at)}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                            vehiculo.activo
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-red-50 text-red-700"
-                          }`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              vehiculo.activo
-                                ? "bg-emerald-500"
-                                : "bg-red-500"
-                            }`}
-                          />
-                          {vehiculo.activo ? "Activo" : "Inactivo"}
-                        </span>
-                      </td>
-
-                      <td className="px-5 py-4">
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            onClick={() => abrirEdicion(vehiculo)}
-                            title="Editar vehículo"
-                            className="rounded-lg p-2 text-slate-500 transition hover:bg-blue-50 hover:text-blue-700"
-                          >
-                            <Pencil size={17} />
-                          </button>
-
-                          <button
-                            onClick={() => void cambiarEstado(vehiculo)}
-                            disabled={cambiandoEstado === vehiculo.id}
-                            title={
-                              vehiculo.activo
-                                ? "Desactivar vehículo"
-                                : "Activar vehículo"
-                            }
-                            className={`rounded-lg p-2 transition disabled:opacity-50 ${
-                              vehiculo.activo
-                                ? "text-slate-500 hover:bg-red-50 hover:text-red-700"
-                                : "text-emerald-600 hover:bg-emerald-50"
-                            }`}
-                          >
-                            {cambiandoEstado === vehiculo.id ? (
-                              <Loader2 size={17} className="animate-spin" />
-                            ) : (
-                              <Power size={17} />
-                            )}
-                          </button>
-                        </div>
-                      </td>
+          {cargando ? (
+            <div className="flex flex-col items-center justify-center py-16 text-slate-500">
+              <Loader2 size={30} className="animate-spin text-teal-600" />
+              <p className="mt-3 text-sm">Cargando vehículos...</p>
+            </div>
+          ) : vehiculosFiltrados.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-5 py-16 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                <CarFront size={25} />
+              </div>
+              <h3 className="mt-4 font-semibold text-slate-800">
+                No se encontraron vehículos
+              </h3>
+              <p className="mt-1 text-sm text-slate-500">
+                {busqueda || filtroEstado !== "todos"
+                  ? "Prueba con otra búsqueda o cambia el filtro."
+                  : "Todavía no hay vehículos registrados."}
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="tabla min-w-200">
+                  <thead>
+                    <tr>
+                      <th>Vehículo</th>
+                      <th>Registro</th>
+                      <th>Vigencia matrícula</th>
+                      <th>Fecha de registro</th>
+                      <th className="text-right">Acciones</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  </thead>
 
-          <div className="flex flex-col gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-            <span>
-              Mostrando {vehiculosFiltrados.length} de {totalVehiculos} vehículos
-            </span>
-            <span>Los vehículos inactivos se conservan en el sistema.</span>
-          </div>
-        </div>
+                  <tbody className="divide-y divide-slate-100">
+                    {vehiculosFiltrados.map((vehiculo) => (
+                      <tr
+                        key={vehiculo.id}
+                        className="transition hover:bg-slate-50/70"
+                      >
+                        {/* VEHÍCULO */}
+                        <td>
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+                              <CarFront size={19} />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-semibold text-slate-800">
+                                {vehiculo.placa}
+                              </p>
+                              <p className="text-xs text-slate-400">
+                                {[
+                                  vehiculo.tipos_vehiculo?.nombre,
+                                  [vehiculo.marca, vehiculo.modelo]
+                                    .filter(Boolean)
+                                    .join(" "),
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ") || "Sin marca ni modelo"}
+                              </p>
+                              <p className="text-xs text-slate-400">
+                                {[vehiculo.anio_fabricacion, vehiculo.color]
+                                  .filter(Boolean)
+                                  .join(" · ") || "Sin detalles adicionales"}
+                              </p>
+                              <span
+                                className={`badge mt-1 px-2 py-0.5 font-medium ${
+                                  vehiculo.activo
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : "bg-slate-100 text-slate-600"
+                                }`}
+                              >
+                                {vehiculo.activo ? "Activo" : "Inactivo"}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* REGISTRO */}
+                        <td className="font-medium text-slate-700">
+                          {vehiculo.registro}
+                        </td>
+
+                        {/* MATRÍCULA */}
+                        <td className="text-slate-600">
+                          {vehiculo.vigencia_matricula ? (
+                            formatoFecha(vehiculo.vigencia_matricula)
+                          ) : (
+                            <span className="text-slate-400">No registrada</span>
+                          )}
+                          {vehiculo.activo && (
+                            <div>
+                              <EtiquetaVigencia fecha={vehiculo.vigencia_matricula} />
+                            </div>
+                          )}
+                        </td>
+
+                        {/* FECHA DE REGISTRO */}
+                        <td className="text-slate-600">
+                          {formatoFecha(vehiculo.created_at)}
+                        </td>
+
+                        {/* ACCIONES */}
+                        <td>
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => abrirEdicion(vehiculo)}
+                              title="Editar vehículo"
+                              className={claseAccion}
+                            >
+                              <Pencil size={16} />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => void cambiarEstado(vehiculo)}
+                              disabled={cambiandoEstado === vehiculo.id}
+                              title={vehiculo.activo ? "Desactivar vehículo" : "Activar vehículo"}
+                              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                                vehiculo.activo
+                                  ? "border-slate-200 text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                  : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                              }`}
+                            >
+                              {cambiandoEstado === vehiculo.id ? (
+                                <Loader2 size={16} className="animate-spin" />
+                              ) : (
+                                <Power size={16} />
+                              )}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex flex-col gap-1 border-t border-slate-100 px-6 py-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+                <span>
+                  Mostrando {vehiculosFiltrados.length} de {totalVehiculos} vehículos
+                </span>
+                <span>Los vehículos inactivos se conservan en el sistema.</span>
+              </div>
+            </>
+          )}
+        </section>
       </div>
 
       {/* Modal de registro y edición */}
@@ -745,7 +792,7 @@ export default function VehiculosPage() {
                         }))
                       }
                       placeholder="Ej. ABC-1234"
-                      className="w-full rounded-lg border border-slate-300 py-3 pl-10 pr-3 text-sm uppercase outline-none transition placeholder:normal-case placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                      className="campo w-full pl-10 pr-3 uppercase placeholder:normal-case"
                     />
                   </div>
                   <p className="mt-1.5 text-xs text-slate-400">
@@ -774,7 +821,7 @@ export default function VehiculosPage() {
                         }))
                       }
                       placeholder="Ej. 001-2026"
-                      className="w-full rounded-lg border border-slate-300 py-3 pl-10 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                      className="campo w-full pl-10 pr-3"
                     />
                   </div>
                 </div>
@@ -792,7 +839,7 @@ export default function VehiculosPage() {
                         tipo_vehiculo_id: e.target.value,
                       })
                     }
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                    className="campo w-full"
                   >
                     <option value="">Sin especificar</option>
 
@@ -821,7 +868,7 @@ export default function VehiculosPage() {
                         }))
                       }
                       placeholder="Ej. 2022"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                      className="campo w-full"
                     />
                   </div>
 
@@ -840,7 +887,7 @@ export default function VehiculosPage() {
                         }))
                       }
                       placeholder="Ej. Toyota"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                      className="campo w-full"
                     />
                   </div>
 
@@ -859,7 +906,7 @@ export default function VehiculosPage() {
                         }))
                       }
                       placeholder="Ej. Hilux"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                      className="campo w-full"
                     />
                   </div>
 
@@ -878,7 +925,7 @@ export default function VehiculosPage() {
                         }))
                       }
                       placeholder="Ej. Blanco"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                      className="campo w-full"
                     />
                   </div>
                 </div>
@@ -896,7 +943,7 @@ export default function VehiculosPage() {
                         vigencia_matricula: e.target.value,
                       }))
                     }
-                    className="w-full rounded-lg border border-slate-300 px-3 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                    className="campo w-full"
                   />
                 </div>
               </div>
@@ -906,7 +953,7 @@ export default function VehiculosPage() {
                   type="button"
                   onClick={cerrarModal}
                   disabled={guardando}
-                  className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
+                  className="btn btn-secundario"
                 >
                   Cancelar
                 </button>
@@ -914,7 +961,7 @@ export default function VehiculosPage() {
                 <button
                   type="submit"
                   disabled={guardando}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="btn btn-primario"
                 >
                   {guardando && (
                     <Loader2 size={17} className="animate-spin" />
@@ -930,6 +977,6 @@ export default function VehiculosPage() {
           </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }
