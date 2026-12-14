@@ -1,5 +1,15 @@
-import * as XLSX from 'xlsx';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  REGEX_TICKET,
+  enviarLoteExcel,
+  leerFilasExcel,
+  parsearGalones,
+  textoCelda,
+} from '@/lib/excel-tickets-comun';
+
+// =====================================================
+// IMPORTAR COMPRAS Y TICKETS DESDE EXCEL (lista de compras)
+// =====================================================
+// Columnas: numero_compra, numero_ticket, galones.
 
 export interface FilaExcelTicket {
   numero_compra: string;
@@ -23,150 +33,64 @@ export interface RespuestaImportacionExcel {
 }
 
 const COLUMNAS_REQUERIDAS = ['numero_compra', 'numero_ticket', 'galones'] as const;
-const REGEX_TICKET = /^[A-Z0-9-]{1,30}$/;
-
-function normalizarEncabezado(col: string): string {
-  return col
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-}
-
-function parsearGalones(valor: unknown): number | null {
-  if (typeof valor === 'number') {
-    return Number.isFinite(valor) && valor > 0 ? valor : null;
-  }
-  const limpio = String(valor ?? '')
-    .trim()
-    .replace(',', '.');
-  if (!limpio) return null;
-  const num = Number(limpio);
-  return Number.isFinite(num) && num > 0 ? num : null;
-}
 
 export async function importarExcelTickets(
-  file: File,
-  supabase: SupabaseClient
+  file: File
 ): Promise<RespuestaImportacionExcel> {
-  const buffer = await file.arrayBuffer();
-  const workbook = XLSX.read(buffer, { type: 'array' });
-
-  const nombreHoja = workbook.SheetNames[0];
-  if (!nombreHoja) {
-    throw new Error('El archivo Excel no contiene hojas.');
-  }
-
-  const hoja = workbook.Sheets[nombreHoja];
-  const filasRaw = XLSX.utils.sheet_to_json<Record<string, unknown>>(hoja, {
-    defval: '',
-    raw: true,
-  });
-
-  if (filasRaw.length === 0) {
-    throw new Error('El archivo Excel está vacío.');
-  }
-
-  // 1. Normalizar encabezados y validar que estén las 3 columnas requeridas
-  const filasNormalizadas = filasRaw.map((fila) => {
-    const normalizada: Record<string, unknown> = {};
-    for (const [clave, valor] of Object.entries(fila)) {
-      const claveNormalizada = normalizarEncabezado(clave);
-      if (claveNormalizada) {
-        normalizada[claveNormalizada] = valor;
-      }
-    }
-    return normalizada;
-  });
-
-  const encabezadosPresentes = new Set<string>();
-  for (const fila of filasNormalizadas) {
-    for (const clave of Object.keys(fila)) {
-      encabezadosPresentes.add(clave);
-    }
-  }
-
-  const columnasFaltantes = COLUMNAS_REQUERIDAS.filter(
-    (col) => !encabezadosPresentes.has(col)
+  const filas = await leerFilasExcel(
+    file,
+    COLUMNAS_REQUERIDAS,
+    'El archivo debe tener las 3 columnas: número de compra, número de ticket y galones.'
   );
 
-  if (columnasFaltantes.length > 0) {
-    throw new Error(
-      `Faltan columnas requeridas en el Excel: ${columnasFaltantes.join(', ')}. El archivo debe tener las 3 columnas: número de compra, número de ticket y galones.`
-    );
-  }
-
-  // 2. Preparar filas y validar duplicados dentro del mismo archivo antes de enviar
-  const vistosEnArchivo = new Map<string, number>();
+  const vistos = new Map<string, number>();
   const erroresLocales: ResultadoFilaImportacion[] = [];
   const payload: FilaExcelTicket[] = [];
+  const filasDePayload: number[] = [];
 
-  filasNormalizadas.forEach((fila, index) => {
-    const numeroFilaExcel = index + 2; // +2 por encabezado en fila 1 y base 0
-    const numeroCompra = String(fila['numero_compra'] ?? '').trim().toUpperCase();
-    const numeroTicket = String(fila['numero_ticket'] ?? '').trim().toUpperCase();
-    const galonesRaw = String(fila['galones'] ?? '').trim();
+  for (const { filaExcel, datos } of filas) {
+    const compra = textoCelda(datos, 'numero_compra');
+    const ticket = textoCelda(datos, 'numero_ticket');
+    const galonesTexto = textoCelda(datos, 'galones');
 
     // Ignorar filas completamente vacías
-    if (!numeroCompra && !numeroTicket && !galonesRaw) {
-      return;
-    }
+    if (!compra && !ticket && !galonesTexto) continue;
 
-    if (!numeroCompra) {
+    const error = (mensaje: string) =>
       erroresLocales.push({
-        fila_numero: numeroFilaExcel,
-        numero_compra: numeroCompra,
-        numero_ticket: numeroTicket,
+        fila_numero: filaExcel,
+        numero_compra: compra,
+        numero_ticket: ticket,
         estado: 'ERROR',
-        mensaje: 'Falta el número de compra.',
+        mensaje,
       });
-      return;
+
+    if (!compra) {
+      error('Falta el número de compra.');
+      continue;
     }
 
-    if (!numeroTicket || !REGEX_TICKET.test(numeroTicket)) {
-      erroresLocales.push({
-        fila_numero: numeroFilaExcel,
-        numero_compra: numeroCompra,
-        numero_ticket: numeroTicket,
-        estado: 'ERROR',
-        mensaje:
-          'Número de ticket inválido (solo letras mayúsculas, números y guion, máx. 30 caracteres).',
-      });
-      return;
+    if (!REGEX_TICKET.test(ticket)) {
+      error('Número de ticket inválido (solo letras, números y guion, máx. 30 caracteres).');
+      continue;
     }
 
-    const galonesNum = parsearGalones(fila['galones']);
-    if (galonesNum === null) {
-      erroresLocales.push({
-        fila_numero: numeroFilaExcel,
-        numero_compra: numeroCompra,
-        numero_ticket: numeroTicket,
-        estado: 'ERROR',
-        mensaje: 'Cantidad de galones inválida (debe ser un número mayor a 0).',
-      });
-      return;
+    const galones = parsearGalones(datos['galones']);
+    if (galones === null) {
+      error('Galones inválidos (número mayor a 0, máximo dos decimales).');
+      continue;
     }
 
-    const filaPrevia = vistosEnArchivo.get(numeroTicket);
+    const filaPrevia = vistos.get(ticket);
     if (filaPrevia !== undefined) {
-      erroresLocales.push({
-        fila_numero: numeroFilaExcel,
-        numero_compra: numeroCompra,
-        numero_ticket: numeroTicket,
-        estado: 'ERROR',
-        mensaje: `Ticket repetido en el archivo (ya aparece en la fila ${filaPrevia}).`,
-      });
-      return;
+      error(`Ticket repetido en el archivo (ya aparece en la fila ${filaPrevia}).`);
+      continue;
     }
 
-    vistosEnArchivo.set(numeroTicket, numeroFilaExcel);
-    payload.push({
-      numero_compra: numeroCompra,
-      numero_ticket: numeroTicket,
-      galones: String(galonesNum),
-    });
-  });
+    vistos.set(ticket, filaExcel);
+    filasDePayload.push(filaExcel);
+    payload.push({ numero_compra: compra, numero_ticket: ticket, galones: String(galones) });
+  }
 
   if (payload.length === 0 && erroresLocales.length === 0) {
     throw new Error('No se encontraron filas con datos para importar.');
@@ -181,19 +105,12 @@ export async function importarExcelTickets(
     };
   }
 
-  // 3. Enviar a Supabase RPC (valida unicidad global, crea/reutiliza compra e inserta tickets)
-  const { data, error } = await supabase.rpc('importar_tickets_combustible', {
-    p_filas: payload,
-  });
-
-  if (error) {
-    throw new Error(error.message || 'Error al importar tickets en Supabase.');
-  }
-
-  const resultados = ((data ?? []) as ResultadoFilaImportacion[]).map((r) => ({
-    ...r,
-    fila_numero: r.fila_numero + 1, // Ajustar a número de fila real del Excel (con fila 1 de encabezados)
-  }));
+  const resultados = await enviarLoteExcel<ResultadoFilaImportacion>(
+    '/api/tickets-combustible/importar-excel',
+    { filas: payload },
+    filasDePayload,
+    'Error al importar tickets.'
+  );
 
   const errores = resultados.filter((r) => r.estado === 'ERROR');
 

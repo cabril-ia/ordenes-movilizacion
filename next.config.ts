@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+  // exceljs se carga directo desde node_modules (no se empaqueta).
+  serverExternalPackages: ["exceljs"],
   turbopack: {
     rules: {
       "*.css": {

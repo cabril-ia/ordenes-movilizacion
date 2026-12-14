@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
 import {
   importarExcelTickets,
   type RespuestaImportacionExcel,
@@ -32,8 +31,7 @@ export function ImportarTicketsExcel({ onImportSuccess }: ImportarTicketsExcelPr
     setNombreArchivo(archivo.name);
 
     try {
-      const supabase = createClient();
-      const resultado = await importarExcelTickets(archivo, supabase);
+      const resultado = await importarExcelTickets(archivo);
       setReporte(resultado);
 
       if (resultado.ok && onImportSuccess) {

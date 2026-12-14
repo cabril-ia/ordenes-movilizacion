@@ -22,6 +22,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { useConfirmar } from "@/components/ConfirmDialog";
+import { SincronizarTicketsExcel } from "@/components/SincronizarTicketsExcel";
 
 type Compra = {
   id: string;
@@ -91,6 +92,7 @@ function ContenidoTicketsCompra() {
 
   const [error, setError] = useState("");
   const [exito, setExito] = useState("");
+  const [esAdministrador, setEsAdministrador] = useState(false);
 
   const cargarDatos = useCallback(async () => {
     setCargando(true);
@@ -124,6 +126,8 @@ function ContenidoTicketsCompra() {
         router.replace("/dashboard");
         return;
       }
+
+      setEsAdministrador(perfil.rol === "administrador");
 
       const [comprasResponse, ticketsResponse] = await Promise.all([
         fetch("/api/compras-combustible", { cache: "no-store" }),
@@ -479,6 +483,18 @@ function ContenidoTicketsCompra() {
           <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
           <p>{exito}</p>
         </div>
+      )}
+
+      {esAdministrador && compra && (
+        <SincronizarTicketsExcel
+          compraId={compra.id}
+          numeroCompra={compra.numero_compra}
+          onSyncSuccess={() => {
+            setError("");
+            setExito("Tickets agregados / actualizados desde Excel correctamente.");
+            void cargarDatos();
+          }}
+        />
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
