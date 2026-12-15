@@ -19,7 +19,7 @@ import {
   LockKeyhole,
 } from "lucide-react";
 
-import { createClient } from "@/lib/supabase/client";
+import { obtenerSesion } from "@/lib/sesion-cliente";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { useConfirmar } from "@/components/ConfirmDialog";
 import { SincronizarTicketsExcel } from "@/components/SincronizarTicketsExcel";
@@ -61,6 +61,78 @@ const formularioVacio: FormularioTicket = {
   cantidad_galones: "",
 };
 
+type FiltroEstado = "activas" | "inactivas" | "todas";
+
+type ResultadoCarga =
+  | { tipo: "redirigir"; destino: string }
+  | {
+      tipo: "ok";
+      esAdministrador: boolean;
+      compra: Compra;
+      tickets: TicketCombustible[];
+      resumen: Resumen;
+    };
+
+const resumenVacio: Resumen = {
+  total: 0,
+  disponibles: 0,
+  reservados: 0,
+  utilizados: 0,
+  inactivos: 0,
+};
+
+function mensajeDeError(err: unknown) {
+  return err instanceof Error
+    ? err.message
+    : "Ocurrió un error al cargar los datos.";
+}
+
+// Consulta la sesión (compartida), la compra y sus tickets. No toca el estado de React:
+// devuelve lo que hay que mostrar o a dónde redirigir.
+async function consultarTicketsDeCompra(
+  compraId: string,
+  filtroEstado: FiltroEstado
+): Promise<ResultadoCarga> {
+  const sesion = await obtenerSesion();
+
+  if (!sesion) {
+    return { tipo: "redirigir", destino: "/login" };
+  }
+
+  // Una sola consulta: la API de tickets también devuelve la compra.
+  const ticketsResponse = await fetch(
+    `/api/tickets-combustible?compra_id=${encodeURIComponent(compraId)}&estado=${filtroEstado}`,
+    { cache: "no-store" }
+  );
+
+  // La compra no existe o está dada de baja.
+  if (ticketsResponse.status === 404) {
+    return { tipo: "redirigir", destino: "/compras-combustible" };
+  }
+
+  const ticketsData = await ticketsResponse.json();
+
+  if (!ticketsResponse.ok) {
+    throw new Error(
+      ticketsData.error || "No se pudieron consultar los tickets."
+    );
+  }
+
+  const compraEncontrada: Compra | undefined = ticketsData.compra;
+
+  if (!compraEncontrada) {
+    return { tipo: "redirigir", destino: "/compras-combustible" };
+  }
+
+  return {
+    tipo: "ok",
+    esAdministrador: sesion.rol === "administrador",
+    compra: compraEncontrada,
+    tickets: ticketsData.tickets ?? [],
+    resumen: ticketsData.resumen ?? resumenVacio,
+  };
+}
+
 function ContenidoTicketsCompra() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -68,18 +140,10 @@ function ContenidoTicketsCompra() {
 
   const [compra, setCompra] = useState<Compra | null>(null);
   const [tickets, setTickets] = useState<TicketCombustible[]>([]);
-  const [resumen, setResumen] = useState<Resumen>({
-    total: 0,
-    disponibles: 0,
-    reservados: 0,
-    utilizados: 0,
-    inactivos: 0,
-  });
+  const [resumen, setResumen] = useState<Resumen>(resumenVacio);
 
   const [busqueda, setBusqueda] = useState("");
-  const [filtroEstado, setFiltroEstado] = useState<
-    "activas" | "inactivas" | "todas"
-  >("activas");
+  const [filtroEstado, setFiltroEstado] = useState<FiltroEstado>("activas");
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [eliminando, setEliminando] = useState<string | null>(null);
@@ -94,98 +158,55 @@ function ContenidoTicketsCompra() {
   const [exito, setExito] = useState("");
   const [esAdministrador, setEsAdministrador] = useState(false);
 
+  const aplicarResultado = useCallback(
+    (resultado: ResultadoCarga) => {
+      if (resultado.tipo === "redirigir") {
+        router.replace(resultado.destino);
+        return;
+      }
+
+      setEsAdministrador(resultado.esAdministrador);
+      setError("");
+      setCompra(resultado.compra);
+      setTickets(resultado.tickets);
+      setResumen(resultado.resumen);
+    },
+    [router]
+  );
+
+  // Recarga manual (botón Actualizar y después de guardar). Mientras llegan
+  // los datos nuevos se conservan los que ya están en pantalla.
   const cargarDatos = useCallback(async () => {
-    setCargando(true);
-    setError("");
-
     try {
-      const supabase = createClient();
-
-      const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser();
-
-      if (authError || !user) {
-        router.replace("/login");
-        return;
-      }
-
-      const { data: perfil, error: perfilError } = await supabase
-        .from("profiles")
-        .select("rol, activo")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (
-        perfilError ||
-        !perfil ||
-        !perfil.activo ||
-        !["administrador", "operador"].includes(perfil.rol)
-      ) {
-        router.replace("/dashboard");
-        return;
-      }
-
-      setEsAdministrador(perfil.rol === "administrador");
-
-      const [comprasResponse, ticketsResponse] = await Promise.all([
-        fetch("/api/compras-combustible", { cache: "no-store" }),
-        fetch(
-          `/api/tickets-combustible?compra_id=${encodeURIComponent(compraId)}&estado=${filtroEstado}`,
-          { cache: "no-store" }
-        ),
-      ]);
-
-      const comprasData = await comprasResponse.json();
-      const ticketsData = await ticketsResponse.json();
-
-      if (!comprasResponse.ok) {
-        throw new Error(
-          comprasData.error || "No se pudieron consultar las compras."
-        );
-      }
-
-      if (!ticketsResponse.ok) {
-        throw new Error(
-          ticketsData.error || "No se pudieron consultar los tickets."
-        );
-      }
-
-      const compraEncontrada = (comprasData.compras ?? []).find(
-        (item: Compra) => item.id === compraId
-      );
-
-      if (!compraEncontrada) {
-        router.replace("/compras-combustible");
-        return;
-      }
-
-      setCompra(compraEncontrada);
-      setTickets(ticketsData.tickets ?? []);
-      setResumen(
-        ticketsData.resumen ?? {
-          total: 0,
-          disponibles: 0,
-          reservados: 0,
-          utilizados: 0,
-          inactivos: 0,
-        }
-      );
+      aplicarResultado(await consultarTicketsDeCompra(compraId, filtroEstado));
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Ocurrió un error al cargar los datos."
-      );
+      setError(mensajeDeError(err));
     } finally {
       setCargando(false);
     }
-  }, [compraId, router, filtroEstado]);
+  }, [compraId, filtroEstado, aplicarResultado]);
 
+  // Carga al entrar y cada vez que cambia la compra o el filtro.
   useEffect(() => {
-    cargarDatos();
-  }, [cargarDatos]);
+    let cancelado = false;
+
+    async function cargar() {
+      try {
+        const resultado = await consultarTicketsDeCompra(compraId, filtroEstado);
+        if (!cancelado) aplicarResultado(resultado);
+      } catch (err) {
+        if (!cancelado) setError(mensajeDeError(err));
+      } finally {
+        if (!cancelado) setCargando(false);
+      }
+    }
+
+    void cargar();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [compraId, filtroEstado, aplicarResultado]);
 
   const ticketsFiltrados = useMemo(() => {
     const termino = busqueda.trim().toLowerCase();
@@ -489,6 +510,7 @@ function ContenidoTicketsCompra() {
         <SincronizarTicketsExcel
           compraId={compra.id}
           numeroCompra={compra.numero_compra}
+          tickets={tickets.filter((ticket) => ticket.activo)}
           onSyncSuccess={() => {
             setError("");
             setExito("Tickets agregados / actualizados desde Excel correctamente.");

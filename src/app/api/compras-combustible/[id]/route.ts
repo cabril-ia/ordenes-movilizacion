@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { SOLO_ADMIN, verificarPermiso } from "@/lib/permisos";
 
 const compraSchema = z.object({
   numero_compra: z
@@ -10,46 +11,74 @@ const compraSchema = z.object({
     .max(50, "El número de compra no puede superar 50 caracteres."),
 });
 
-async function verificarAdministrador(
-  supabase: Awaited<ReturnType<typeof createClient>>
+// =====================================================
+// CONSULTAR UNA COMPRA DE COMBUSTIBLE
+// =====================================================
+// La usa la pantalla de edición para no descargar todas las compras.
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> }
 ) {
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  try {
+    const supabase = await createClient();
 
-  if (authError || !user) {
-    return {
-      autorizado: false,
-      status: 401,
-      error: "Debes iniciar sesión.",
-    };
+    const autorizacion = await verificarPermiso(
+      supabase,
+      SOLO_ADMIN,
+      "No tienes permisos para administrar compras de combustible."
+    );
+
+    if (!autorizacion.autorizado) {
+      return NextResponse.json(
+        { error: autorizacion.error },
+        { status: autorizacion.status }
+      );
+    }
+
+    const { id } = await params;
+
+    if (!z.string().uuid().safeParse(id).success) {
+      return NextResponse.json(
+        { error: "El identificador de la compra no es válido." },
+        { status: 400 }
+      );
+    }
+
+    const { data: compra, error } = await supabase
+      .from("compras_combustible")
+      .select("id, numero_compra, created_at, activo")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (error) {
+      console.error("Error consultando compra:", error.message);
+
+      return NextResponse.json(
+        { error: "No se pudo consultar la compra de combustible." },
+        { status: 500 }
+      );
+    }
+
+    if (!compra) {
+      return NextResponse.json(
+        { error: "No se encontró la compra de combustible." },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json(
+      { compra },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (error) {
+    console.error("Error en GET compra de combustible:", error);
+
+    return NextResponse.json(
+      { error: "Ocurrió un error interno." },
+      { status: 500 }
+    );
   }
-
-  const { data: perfil, error: perfilError } = await supabase
-    .from("profiles")
-    .select("rol, activo")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (
-    perfilError ||
-    !perfil ||
-    !perfil.activo ||
-    perfil.rol !== "administrador"
-  ) {
-    return {
-      autorizado: false,
-      status: 403,
-      error: "No tienes permisos para administrar compras de combustible.",
-    };
-  }
-
-  return {
-    autorizado: true,
-    status: 200,
-    error: "",
-  };
 }
 
 // =====================================================
@@ -63,7 +92,11 @@ export async function PUT(
   try {
     const supabase = await createClient();
 
-    const autorizacion = await verificarAdministrador(supabase);
+    const autorizacion = await verificarPermiso(
+      supabase,
+      SOLO_ADMIN,
+      "No tienes permisos para administrar compras de combustible."
+    );
 
     if (!autorizacion.autorizado) {
       return NextResponse.json(
@@ -143,7 +176,11 @@ export async function DELETE(
   try {
     const supabase = await createClient();
 
-    const autorizacion = await verificarAdministrador(supabase);
+    const autorizacion = await verificarPermiso(
+      supabase,
+      SOLO_ADMIN,
+      "No tienes permisos para administrar compras de combustible."
+    );
 
     if (!autorizacion.autorizado) {
       return NextResponse.json(
@@ -255,7 +292,11 @@ export async function POST(
   try {
     const supabase = await createClient();
 
-    const autorizacion = await verificarAdministrador(supabase);
+    const autorizacion = await verificarPermiso(
+      supabase,
+      SOLO_ADMIN,
+      "No tienes permisos para administrar compras de combustible."
+    );
 
     if (!autorizacion.autorizado) {
       return NextResponse.json(

@@ -1,5 +1,8 @@
 import { NextResponse, connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { traerTodo, traerTodoPorLotes } from "@/lib/supabase/traer-todo";
+import { TODOS_LOS_ROLES, verificarPermiso } from "@/lib/permisos";
+import { calcularCombustibleDisponible } from "@/lib/combustible-disponible";
 
 // =====================================================
 // DASHBOARD DE ÓRDENES DE COMBUSTIBLE
@@ -10,8 +13,6 @@ import { createClient } from "@/lib/supabase/server";
 //   * Galones despachados = galones del ticket de las órdenes APROBADAS.
 //   * Galones disponibles = tickets activos sin orden pendiente ni aprobada
 //     (no depende del período, igual que el semáforo).
-
-type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 type OrdenFila = {
   id: string;
@@ -28,8 +29,6 @@ type OrdenFila = {
   ticket: { cantidad_galones: number } | { cantidad_galones: number }[] | null;
 };
 
-const TAMANO_PAGINA = 1000;
-
 function fechaValida(valor: string | null) {
   return !!valor && /^\d{4}-\d{2}-\d{2}$/.test(valor) && !Number.isNaN(Date.parse(valor));
 }
@@ -42,54 +41,13 @@ function redondear(valor: number) {
   return Math.round(valor * 100) / 100;
 }
 
-// Supabase devuelve como máximo 1000 filas por consulta: se pide por páginas.
-async function traerTodo<T>(
-  consulta: (desde: number, hasta: number) => PromiseLike<{
-    data: T[] | null;
-    error: { message: string } | null;
-  }>
+// Pide todas las filas por páginas (sin el límite de 1000) y lanza error si falla.
+async function traerTodoOFallar<T>(
+  consulta: Parameters<typeof traerTodo<T>>[0]
 ): Promise<T[]> {
-  const filas: T[] = [];
-
-  for (let inicio = 0; ; inicio += TAMANO_PAGINA) {
-    const { data, error } = await consulta(inicio, inicio + TAMANO_PAGINA - 1);
-    if (error) throw new Error(error.message);
-    filas.push(...(data ?? []));
-    if (!data || data.length < TAMANO_PAGINA) return filas;
-  }
-}
-
-async function calcularDisponibles(supabase: Supabase) {
-  const tickets = await traerTodo<{ id: string; cantidad_galones: number }>(
-    (desde, hasta) =>
-      supabase
-        .from("tickets_combustible")
-        .select("id, cantidad_galones")
-        .eq("activo", true)
-        .is("eliminado_at", null)
-        .order("id")
-        .range(desde, hasta)
-  );
-
-  const ocupados = await traerTodo<{ ticket_combustible_id: string | null }>(
-    (desde, hasta) =>
-      supabase
-        .from("ordenes_combustible")
-        .select("ticket_combustible_id")
-        .in("estado", ["pendiente", "aprobada"])
-        .order("id")
-        .range(desde, hasta)
-  );
-
-  const idsOcupados = new Set(ocupados.map((o) => o.ticket_combustible_id));
-  const libres = tickets.filter((t) => !idsOcupados.has(t.id));
-
-  return {
-    galones_disponibles: redondear(
-      libres.reduce((total, t) => total + Number(t.cantidad_galones || 0), 0)
-    ),
-    tickets_disponibles: libres.length,
-  };
+  const { data, error } = await traerTodo<T>(consulta);
+  if (error) throw new Error(error.message);
+  return data;
 }
 
 export async function GET(request: Request) {
@@ -111,34 +69,17 @@ export async function GET(request: Request) {
 
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const permiso = await verificarPermiso(
+      supabase,
+      TODOS_LOS_ROLES,
+      "No tienes permisos para consultar el dashboard."
+    );
 
-    if (authError || !user) {
-      return NextResponse.json({ error: "No has iniciado sesión." }, { status: 401 });
+    if (!permiso.autorizado) {
+      return permiso.respuesta;
     }
 
-    const { data: perfil, error: perfilError } = await supabase
-      .from("profiles")
-      .select("rol, activo")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (
-      perfilError ||
-      !perfil ||
-      !perfil.activo ||
-      !["administrador", "operador"].includes(perfil.rol)
-    ) {
-      return NextResponse.json(
-        { error: "No tienes permisos para consultar el dashboard." },
-        { status: 403 }
-      );
-    }
-
-    const ordenes = await traerTodo<OrdenFila>((inicio, fin) =>
+    const ordenes = await traerTodoOFallar<OrdenFila>((inicio, fin) =>
       supabase
         .from("ordenes_combustible")
         .select(`
@@ -241,16 +182,20 @@ export async function GET(request: Request) {
 
     const totalesCompra = new Map<string, number>();
     if (idsCompras.length > 0) {
-      const ticketsCompras = await traerTodo<{ compra_combustible_id: string; cantidad_galones: number }>(
-        (inicio, fin) =>
-          supabase
-            .from("tickets_combustible")
-            .select("compra_combustible_id, cantidad_galones")
-            .in("compra_combustible_id", idsCompras)
-            .eq("activo", true)
-            .order("id")
-            .range(inicio, fin)
+      const { data: ticketsCompras, error: errorTickets } = await traerTodoPorLotes<{
+        compra_combustible_id: string;
+        cantidad_galones: number;
+      }>(idsCompras, (lote, inicio, fin) =>
+        supabase
+          .from("tickets_combustible")
+          .select("compra_combustible_id, cantidad_galones")
+          .in("compra_combustible_id", lote)
+          .eq("activo", true)
+          .order("id")
+          .range(inicio, fin)
       );
+      if (errorTickets) throw new Error(errorTickets.message);
+
       for (const t of ticketsCompras) {
         totalesCompra.set(
           t.compra_combustible_id,
@@ -266,7 +211,7 @@ export async function GET(request: Request) {
         : "",
     }));
 
-    const disponibles = await calcularDisponibles(supabase);
+    const disponibles = await calcularCombustibleDisponible(supabase);
 
     return NextResponse.json(
       {

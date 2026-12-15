@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { TODOS_LOS_ROLES, exigirPermiso } from "@/lib/permisos";
 
 // =====================================================
 // ESQUEMAS DE VALIDACIÓN
@@ -51,53 +51,6 @@ const anularOrdenSchema = z.object({
 }).strict();
 
 // =====================================================
-// VERIFICAR USUARIO ACTIVO
-// =====================================================
-
-async function verificarUsuario() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return {
-      autorizado: false as const,
-      supabase,
-      respuesta: NextResponse.json(
-        { error: "No has iniciado sesión." },
-        { status: 401 }
-      ),
-    };
-  }
-
-  const { data: perfil, error: perfilError } = await supabase
-    .from("profiles")
-    .select("id, rol, activo")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (perfilError || !perfil || !perfil.activo) {
-    return {
-      autorizado: false as const,
-      supabase,
-      respuesta: NextResponse.json(
-        { error: "Usuario inactivo o perfil no disponible." },
-        { status: 403 }
-      ),
-    };
-  }
-
-  return {
-    autorizado: true as const,
-    supabase,
-    respuesta: null,
-  };
-}
-
-// =====================================================
 // GET: CONSULTAR DETALLE DE UNA ORDEN E HISTORIAL
 // =====================================================
 
@@ -106,7 +59,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { autorizado, supabase, respuesta } =
-    await verificarUsuario();
+    await exigirPermiso(TODOS_LOS_ROLES);
 
   if (!autorizado) {
     return respuesta;
@@ -221,7 +174,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { autorizado, supabase, respuesta } =
-    await verificarUsuario();
+    await exigirPermiso(TODOS_LOS_ROLES);
 
   if (!autorizado) {
     return respuesta;

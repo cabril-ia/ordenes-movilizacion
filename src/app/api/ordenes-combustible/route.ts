@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { createClient } from "@/lib/supabase/server";
+import { traerTodo } from "@/lib/supabase/traer-todo";
+import { contarEstados, leerParametrosPaginacion } from "@/lib/paginacion";
+import { TODOS_LOS_ROLES, exigirPermiso } from "@/lib/permisos";
 
 // =====================================================
 // ESQUEMA DE VALIDACIÓN
@@ -42,64 +45,6 @@ const crearOrdenCombustibleSchema = z.object({
 });
 
 // =====================================================
-// VERIFICACIÓN DE USUARIO
-// =====================================================
-
-async function verificarUsuario() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return {
-      supabase,
-      user: null,
-      error: NextResponse.json(
-        { error: "No has iniciado sesión." },
-        { status: 401 }
-      ),
-    };
-  }
-
-  const { data: perfil, error: perfilError } = await supabase
-    .from("profiles")
-    .select("rol, activo")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (perfilError || !perfil || !perfil.activo) {
-    return {
-      supabase,
-      user: null,
-      error: NextResponse.json(
-        { error: "Usuario inactivo o perfil no disponible." },
-        { status: 403 }
-      ),
-    };
-  }
-
-  if (!["administrador", "operador"].includes(perfil.rol)) {
-    return {
-      supabase,
-      user: null,
-      error: NextResponse.json(
-        { error: "No tienes permisos para realizar esta operación." },
-        { status: 403 }
-      ),
-    };
-  }
-
-  return {
-    supabase,
-    user,
-    error: null,
-  };
-}
-
-// =====================================================
 // GENERAR TARJETA
 // =====================================================
 
@@ -123,66 +68,65 @@ function generarTarjeta(nombre: string, fecha: string): string {
   );
 }
 
+const COLUMNAS_LISTADO = `
+  *,
+  compra:compras_combustible (
+    numero_compra
+  ),
+  ticket:tickets_combustible (
+    numero_ticket,
+    cantidad_galones
+  )
+`;
+
+type Relacion<T> = T | T[] | null;
+
+type FilaListado = {
+  [columna: string]: unknown;
+  compra: Relacion<{ numero_compra: string }>;
+  ticket: Relacion<{ numero_ticket: string; cantidad_galones: number }>;
+};
+
+function primero<T>(valor: Relacion<T>): T | null {
+  return Array.isArray(valor) ? (valor[0] ?? null) : valor;
+}
+
+// Pasa compra y ticket a campos simples, como espera la página.
+function aplanarOrden<
+  T extends {
+    compra: Relacion<{ numero_compra: string }>;
+    ticket: Relacion<{ numero_ticket: string; cantidad_galones: number }>;
+  },
+>(orden: T) {
+  const compra = primero(orden.compra);
+  const ticket = primero(orden.ticket);
+
+  return {
+    ...orden,
+    numero_compra: compra?.numero_compra ?? "",
+    numero_ticket: ticket?.numero_ticket ?? null,
+    cantidad_galones: ticket?.cantidad_galones ?? 0,
+  };
+}
+
 // =====================================================
 // GET: LISTAR ÓRDENES DE COMBUSTIBLE
 // =====================================================
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const { supabase, error: permisoError } = await verificarUsuario();
+    const { supabase, respuesta: permisoError } = await exigirPermiso(
+      TODOS_LOS_ROLES,
+      "No tienes permisos para realizar esta operación."
+    );
 
     if (permisoError) return permisoError;
 
-    const { data, error } = await supabase
-      .from("ordenes_combustible")
-      .select(`
-        *,
-        compra:compras_combustible (
-          numero_compra
-        ),
-        ticket:tickets_combustible (
-          numero_ticket,
-          cantidad_galones
-        )
-      `)
-      .order("fecha", { ascending: false })
-      .order("created_at", { ascending: false });
+    // Siempre paginado (?pagina=1&por_pagina=50 por defecto) para no
+    // descargar todas las órdenes de una vez.
+    const { searchParams } = new URL(request.url);
 
-    if (error) {
-      console.error("Error al consultar órdenes de combustible:", error);
-
-      return NextResponse.json(
-        { error: "No se pudieron consultar las órdenes de combustible." },
-        { status: 500 }
-      );
-    }
-
-    const ordenes = (data ?? []).map((orden) => {
-      const compra = Array.isArray(orden.compra)
-        ? orden.compra[0]
-        : orden.compra;
-
-      const ticket = Array.isArray(orden.ticket)
-        ? orden.ticket[0]
-        : orden.ticket;
-
-      return {
-        ...orden,
-        numero_compra: compra?.numero_compra ?? "",
-        numero_ticket: ticket?.numero_ticket ?? null,
-        cantidad_galones: ticket?.cantidad_galones ?? 0,
-      };
-    });
-
-    return NextResponse.json(
-      { data: ordenes },
-      {
-        status: 200,
-        headers: {
-          "Cache-Control": "no-store",
-        },
-      }
-    );
+    return await listarPagina(supabase, searchParams);
   } catch (error) {
     console.error("Error inesperado al consultar órdenes de combustible:", error);
 
@@ -194,12 +138,162 @@ export async function GET() {
 }
 
 // =====================================================
+// GET PAGINADO: ?pagina=1&por_pagina=50&estado=pendiente&q=texto
+// =====================================================
+
+const MAX_IDS_BUSQUEDA = 50;
+
+async function listarPagina(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  searchParams: URLSearchParams
+) {
+  const { pagina, porPagina, estado, busqueda } =
+    leerParametrosPaginacion(searchParams);
+  const desde = (pagina - 1) * porPagina;
+
+  // El número de compra y de ticket están en otras tablas:
+  // se buscan primero sus ids y luego se filtran las órdenes.
+  let condiciones: string | null = null;
+
+  if (busqueda) {
+    const patron = `*${busqueda}*`;
+
+    const [compras, tickets] = await Promise.all([
+      supabase
+        .from("compras_combustible")
+        .select("id")
+        .ilike("numero_compra", `%${busqueda}%`)
+        .limit(MAX_IDS_BUSQUEDA),
+      supabase
+        .from("tickets_combustible")
+        .select("id")
+        .ilike("numero_ticket", `%${busqueda}%`)
+        .limit(MAX_IDS_BUSQUEDA),
+    ]);
+
+    if (compras.error || tickets.error) {
+      console.error("Error buscando compras/tickets:", compras.error ?? tickets.error);
+
+      return NextResponse.json(
+        { error: "No se pudo realizar la búsqueda." },
+        { status: 500 }
+      );
+    }
+
+    const lista = [
+      `tarjeta.ilike.${patron}`,
+      `nombre_conductor_responsable.ilike.${patron}`,
+      `nombre_conductor_tanqueo.ilike.${patron}`,
+      `placa.ilike.${patron}`,
+    ];
+
+    // numero_solicitud es numérico: solo se busca el número exacto.
+    if (/^\d{1,15}$/.test(busqueda)) {
+      lista.push(`numero_solicitud.eq.${busqueda}`);
+    }
+
+    const idsCompras = (compras.data ?? []).map((c) => c.id);
+    const idsTickets = (tickets.data ?? []).map((t) => t.id);
+
+    if (idsCompras.length > 0) {
+      lista.push(`compra_combustible_id.in.(${idsCompras.join(",")})`);
+    }
+
+    if (idsTickets.length > 0) {
+      lista.push(`ticket_combustible_id.in.(${idsTickets.join(",")})`);
+    }
+
+    condiciones = lista.join(",");
+  }
+
+  // Misma consulta con los mismos filtros, para la página y para los galones del resultado.
+  function consultaFiltrada(columnas: string, contar = false) {
+    let consulta = supabase
+      .from("ordenes_combustible")
+      .select(columnas, contar ? { count: "exact" } : undefined);
+
+    if (estado !== "todas") consulta = consulta.eq("estado", estado);
+    if (condiciones) consulta = consulta.or(condiciones);
+
+    return consulta;
+  }
+
+  const [paginaResultado, filtradas, todas] = await Promise.all([
+    consultaFiltrada(COLUMNAS_LISTADO, true)
+      .order("fecha", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(desde, desde + porPagina - 1)
+      .overrideTypes<FilaListado[], { merge: false }>(),
+    // Galones de todo el resultado filtrado (no solo de esta página).
+    traerTodo<{ ticket: Relacion<{ cantidad_galones: number }> }>((inicio, fin) =>
+      consultaFiltrada("ticket:tickets_combustible ( cantidad_galones )")
+        .order("id")
+        .range(inicio, fin)
+        .overrideTypes<{ ticket: Relacion<{ cantidad_galones: number }> }[], { merge: false }>()
+    ),
+    // Totales generales (sin filtros) para las tarjetas y los botones.
+    traerTodo<{
+      estado: string;
+      vehiculo_id: string | null;
+      ticket: Relacion<{ cantidad_galones: number }>;
+    }>((inicio, fin) =>
+      supabase
+        .from("ordenes_combustible")
+        .select("estado, vehiculo_id, ticket:tickets_combustible ( cantidad_galones )")
+        .order("id")
+        .range(inicio, fin)
+    ),
+  ]);
+
+  const errorConsulta = paginaResultado.error ?? filtradas.error ?? todas.error;
+
+  if (errorConsulta) {
+    console.error("Error al consultar órdenes de combustible paginadas:", errorConsulta);
+
+    return NextResponse.json(
+      { error: "No se pudieron consultar las órdenes de combustible." },
+      { status: 500 }
+    );
+  }
+
+  const galones = (filas: { ticket: Relacion<{ cantidad_galones: number }> }[]) =>
+    Math.round(
+      filas.reduce(
+        (total, fila) => total + Number(primero(fila.ticket)?.cantidad_galones ?? 0),
+        0
+      ) * 100
+    ) / 100;
+
+  return NextResponse.json(
+    {
+      data: (paginaResultado.data ?? []).map(aplanarOrden),
+      total: paginaResultado.count ?? 0,
+      pagina,
+      por_pagina: porPagina,
+      galones_resultado: galones(filtradas.data),
+      resumen: {
+        ...contarEstados(todas.data),
+        galones: galones(todas.data),
+        vehiculos: new Set(
+          todas.data.map((fila) => fila.vehiculo_id).filter(Boolean)
+        ).size,
+      },
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}
+
+// =====================================================
 // POST: CREAR ORDEN DE COMBUSTIBLE
 // =====================================================
 
 export async function POST(request: Request) {
   try {
-    const { supabase, user, error: permisoError } = await verificarUsuario();
+    const { supabase, user, respuesta: permisoError } = await exigirPermiso(
+      TODOS_LOS_ROLES,
+      "No tienes permisos para realizar esta operación."
+    );
 
     if (permisoError || !user) return permisoError;
 

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { traerTodo, traerTodoPorLotes } from "@/lib/supabase/traer-todo";
+import { SOLO_ADMIN, TODOS_LOS_ROLES, verificarPermiso } from "@/lib/permisos";
 
 // =====================================================
 // ESQUEMA DE VALIDACIÓN
@@ -39,52 +41,6 @@ const compraSchema = z.object({
 });
 
 // =====================================================
-// VERIFICAR ADMINISTRADOR
-// =====================================================
-
-async function verificarAdministrador(
-  supabase: Awaited<ReturnType<typeof createClient>>
-) {
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return {
-      autorizado: false,
-      status: 401,
-      error: "Debes iniciar sesión.",
-    };
-  }
-
-  const { data: perfil, error: perfilError } = await supabase
-    .from("profiles")
-    .select("rol, activo")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (
-    perfilError ||
-    !perfil ||
-    !perfil.activo ||
-    perfil.rol !== "administrador"
-  ) {
-    return {
-      autorizado: false,
-      status: 403,
-      error: "No tienes permisos para administrar compras de combustible.",
-    };
-  }
-
-  return {
-    autorizado: true,
-    status: 200,
-    error: "",
-  };
-}
-
-// =====================================================
 // CONSULTAR COMPRAS DE COMBUSTIBLE
 // =====================================================
 
@@ -92,35 +48,17 @@ export async function GET(request: Request) {
   try {
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const permiso = await verificarPermiso(
+      supabase,
+      TODOS_LOS_ROLES,
+      "No tienes permisos para consultar las compras."
+    );
 
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: "Debes iniciar sesión." },
-        { status: 401 }
-      );
+    if (!permiso.autorizado) {
+      return permiso.respuesta;
     }
 
-    const { data: perfil, error: perfilError } = await supabase
-      .from("profiles")
-      .select("rol, activo")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (
-      perfilError ||
-      !perfil ||
-      !perfil.activo ||
-      !["administrador", "operador"].includes(perfil.rol)
-    ) {
-      return NextResponse.json(
-        { error: "No tienes permisos para consultar las compras." },
-        { status: 403 }
-      );
-    }
+    const { perfil } = permiso;
 
     const { searchParams } = new URL(request.url);
     const estado = searchParams.get("estado") ?? "activas";
@@ -132,18 +70,21 @@ export async function GET(request: Request) {
       );
     }
 
-    let consulta = supabase
-      .from("compras_combustible")
-      .select("id, numero_compra, created_at, activo, eliminado_at")
-      .order("numero_compra", { ascending: true });
+    const { data: compras, error } = await traerTodo((desde, hasta) => {
+      let consulta = supabase
+        .from("compras_combustible")
+        .select("id, numero_compra, created_at, activo, eliminado_at")
+        .order("numero_compra", { ascending: true })
+        .order("id");
 
-    if (estado === "activas") {
-      consulta = consulta.eq("activo", true);
-    } else if (estado === "inactivas") {
-      consulta = consulta.eq("activo", false);
-    }
+      if (estado === "activas") {
+        consulta = consulta.eq("activo", true);
+      } else if (estado === "inactivas") {
+        consulta = consulta.eq("activo", false);
+      }
 
-    const { data: compras, error } = await consulta;
+      return consulta.range(desde, hasta);
+    });
 
     if (error) {
       console.error("Error consultando compras:", error.message);
@@ -159,10 +100,16 @@ export async function GET(request: Request) {
     let ticketsPorCompra: Record<string, number> = {};
 
     if (comprasIds.length > 0) {
-      const { data: tickets, error: ticketsError } = await supabase
-        .from("tickets_combustible")
-        .select("compra_combustible_id")
-        .in("compra_combustible_id", comprasIds);
+      const { data: tickets, error: ticketsError } = await traerTodoPorLotes(
+        comprasIds,
+        (lote, desde, hasta) =>
+          supabase
+            .from("tickets_combustible")
+            .select("compra_combustible_id")
+            .in("compra_combustible_id", lote)
+            .order("id")
+            .range(desde, hasta)
+      );
 
       if (ticketsError) {
         console.error(
@@ -220,7 +167,11 @@ export async function POST(request: Request) {
   try {
     const supabase = await createClient();
 
-    const autorizacion = await verificarAdministrador(supabase);
+    const autorizacion = await verificarPermiso(
+      supabase,
+      SOLO_ADMIN,
+      "No tienes permisos para administrar compras de combustible."
+    );
 
     if (!autorizacion.autorizado) {
       return NextResponse.json(

@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { SOLO_ADMIN, TODOS_LOS_ROLES, verificarPermiso } from "@/lib/permisos";
 
 const tipoVehiculoSchema = z.object({
   nombre: z
@@ -11,82 +12,22 @@ const tipoVehiculoSchema = z.object({
     .max(100, "El nombre no puede superar los 100 caracteres."),
 });
 
-async function verificarAdministrador(
-  supabase: Awaited<ReturnType<typeof createClient>>
-) {
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return {
-      autorizado: false,
-      status: 401,
-      error: "Debes iniciar sesión.",
-    };
-  }
-
-  const { data: perfil, error: perfilError } = await supabase
-    .from("profiles")
-    .select("rol, activo")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (
-    perfilError ||
-    !perfil ||
-    !perfil.activo ||
-    perfil.rol !== "administrador"
-  ) {
-    return {
-      autorizado: false,
-      status: 403,
-      error: "No tienes permisos para administrar tipos de vehículos.",
-    };
-  }
-
-  return {
-    autorizado: true,
-    status: 200,
-    error: "",
-  };
-}
-
 // CONSULTAR TIPOS DE VEHÍCULOS
 export async function GET() {
   try {
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const permiso = await verificarPermiso(
+      supabase,
+      TODOS_LOS_ROLES,
+      "No tienes permisos para consultar tipos de vehículos."
+    );
 
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: "Debes iniciar sesión." },
-        { status: 401 }
-      );
+    if (!permiso.autorizado) {
+      return permiso.respuesta;
     }
 
-    const { data: perfil, error: perfilError } = await supabase
-      .from("profiles")
-      .select("rol, activo")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (
-      perfilError ||
-      !perfil ||
-      !perfil.activo ||
-      !["administrador", "operador"].includes(perfil.rol)
-    ) {
-      return NextResponse.json(
-        { error: "No tienes permisos para consultar tipos de vehículos." },
-        { status: 403 }
-      );
-    }
+    const { perfil } = permiso;
 
     const { data: tipos, error } = await supabase
       .from("tipos_vehiculo")
@@ -133,7 +74,11 @@ export async function POST(request: Request) {
   try {
     const supabase = await createClient();
 
-    const autorizacion = await verificarAdministrador(supabase);
+    const autorizacion = await verificarPermiso(
+      supabase,
+      SOLO_ADMIN,
+      "No tienes permisos para administrar tipos de vehículos."
+    );
 
     if (!autorizacion.autorizado) {
       return NextResponse.json(

@@ -3,6 +3,7 @@
 import {
   Suspense,
   useEffect,
+  useEffectEvent,
   useState,
   type FormEvent,
 } from "react";
@@ -10,7 +11,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import SemaforoCombustible from "@/components/SemaforoCombustible";
-import { createClient } from "@/lib/supabase/client";
+import { obtenerSesion } from "@/lib/sesion-cliente";
 import {
   Save,
   Loader2,
@@ -232,42 +233,32 @@ function EditarOrdenCombustibleContenido() {
     }
   }
 
+  // Permite usar la función desde el efecto de carga sin volver a
+  // ejecutarlo cada vez que cambia el ticket original.
+  const cargarTicketsDeCompra = useEffectEvent(
+    (compraId: string, ticketPermitidoId: string) =>
+      manejarCambioCompra(compraId, ticketPermitidoId)
+  );
+
   useEffect(() => {
     async function verificarAcceso() {
-      const supabase = createClient();
+      const sesion = await obtenerSesion();
 
-      const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser();
-
-      if (authError || !user) {
-        router.replace("/login");
-        return;
-      }
-
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("rol, activo")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (profileError || !profile || !profile.activo) {
-        await supabase.auth.signOut();
+      if (!sesion) {
         router.replace("/login");
         return;
       }
 
       if (
-        profile.rol !== "administrador" &&
-        profile.rol !== "operador"
+        sesion.rol !== "administrador" &&
+        sesion.rol !== "operador"
       ) {
         router.replace("/");
         return;
       }
 
-      setRol(profile.rol);
-      setUsuarioId(user.id);
+      setRol(sesion.rol);
+      setUsuarioId(sesion.usuarioId);
       setVerificandoAcceso(false);
     }
 
@@ -341,7 +332,7 @@ function EditarOrdenCombustibleContenido() {
         setCompraCombustibleId(orden.compra_combustible_id);
         setTicketOriginalId(orden.ticket_combustible_id);
 
-        await manejarCambioCompra(
+        await cargarTicketsDeCompra(
           orden.compra_combustible_id,
           orden.ticket_combustible_id
         );

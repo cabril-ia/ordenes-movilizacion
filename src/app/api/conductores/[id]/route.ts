@@ -1,7 +1,7 @@
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
+import { SOLO_ADMIN, exigirPermiso } from "@/lib/permisos";
 
 const editarSchema = z
   .object({
@@ -23,49 +23,12 @@ type Contexto = {
   params: Promise<{ id: string }>;
 };
 
-async function verificarAdministrador() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return {
-      autorizado: false as const,
-      respuesta: NextResponse.json(
-        { error: "No has iniciado sesión." },
-        { status: 401 }
-      ),
-    };
-  }
-
-  const { data: perfil, error } = await supabase
-    .from("profiles")
-    .select("rol, activo")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (error || !perfil || !perfil.activo || perfil.rol !== "administrador") {
-    return {
-      autorizado: false as const,
-      respuesta: NextResponse.json(
-        { error: "No tienes permisos para realizar esta acción." },
-        { status: 403 }
-      ),
-    };
-  }
-
-  return {
-    autorizado: true as const,
-    supabase,
-  };
-}
-
 export async function PATCH(request: Request, context: Contexto) {
   try {
-    const resultado = await verificarAdministrador();
+    const resultado = await exigirPermiso(
+      SOLO_ADMIN,
+      "No tienes permisos para realizar esta acción."
+    );
 
     if (!resultado.autorizado) {
       return resultado.respuesta;

@@ -13,13 +13,11 @@ import {
   Clock3,
   XCircle,
   Ban,
-  ArrowLeft,
   AlertCircle,
   Fuel,
   Truck,
 } from "lucide-react";
-import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
+import { obtenerSesion } from "@/lib/sesion-cliente";
 
 type EstadoOrden =
   | "pendiente"
@@ -125,31 +123,16 @@ export default function ReportesPage() {
     let activo = true;
 
     async function verificarAcceso() {
-      const supabase = createClient();
+      const sesion = await obtenerSesion();
 
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      if (!activo) return;
 
-      if (!user) {
+      if (!sesion) {
         router.replace("/login");
         return;
       }
 
-      const { data: perfil, error: perfilError } = await supabase
-        .from("profiles")
-        .select("rol, activo")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (!activo) return;
-
-      if (
-        perfilError ||
-        !perfil ||
-        !perfil.activo ||
-        perfil.rol !== "administrador"
-      ) {
+      if (sesion.rol !== "administrador") {
         router.replace("/");
         return;
       }

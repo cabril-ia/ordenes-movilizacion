@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -21,8 +21,11 @@ import {
   Ban,
 } from "lucide-react";
 
-import { createClient } from "@/lib/supabase/client";
+import { obtenerSesion } from "@/lib/sesion-cliente";
 import Breadcrumbs from "@/components/Breadcrumbs";
+import Paginacion from "@/components/Paginacion";
+import { useListadoPaginado } from "@/hooks/use-listado-paginado";
+import { POR_PAGINA, type ResumenEstados } from "@/lib/paginacion";
 
 type EstadoOrden =
   | "pendiente"
@@ -87,129 +90,111 @@ const aparienciaEstado: Record<
   },
 };
 
+type RespuestaListado = {
+  data: Orden[];
+  total: number;
+  pagina: number;
+  por_pagina: number;
+  resumen: ResumenEstados;
+};
+
 export default function OrdenesPage() {
   const router = useRouter();
-  const [ordenes, setOrdenes] = useState<Orden[]>([]);
   const [rol, setRol] = useState<Rol | null>(null);
   const [usuarioId, setUsuarioId] = useState<string | null>(null);
-
   const [busqueda, setBusqueda] = useState("");
-  const [filtroEstado, setFiltroEstado] = useState<
-    EstadoOrden | "todas"
-  >("todas");
-
-  const [cargando, setCargando] = useState(true);
+  const [busquedaAplicada, setBusquedaAplicada] = useState("");
+  const [filtroEstado, setFiltroEstado] = useState<EstadoOrden | "todas">(
+    "todas"
+  );
+  const [pagina, setPagina] = useState(1);
   const [error, setError] = useState("");
   const [mensaje, setMensaje] = useState("");
-  const [ordenParaAnular, setOrdenParaAnular] = useState<Orden | null>(null);
+  const [ordenParaAnular, setOrdenParaAnular] = useState<Orden | null>(
+    null
+  );
   const [motivoAnulacion, setMotivoAnulacion] = useState("");
   const [anulando, setAnulando] = useState(false);
 
-  const cargarOrdenes = useCallback(async () => {
-    setCargando(true);
-    setError("");
+  // Verificar sesión y rol una sola vez al entrar.
+  useEffect(() => {
+    let cancelado = false;
 
-    try {
-      const supabase = createClient();
+    async function verificarSesion() {
+      try {
+        const sesion = await obtenerSesion();
 
-      // Verificar sesión
-      const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser();
+        if (cancelado) return;
 
-      if (authError || !user) {
-        router.replace("/login");
-        return;
+        if (!sesion) {
+          router.replace("/login");
+          return;
+        }
+
+        setUsuarioId(sesion.usuarioId);
+        setRol(sesion.rol);
+      } catch (err) {
+        if (!cancelado) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Ocurrió un error al verificar la sesión."
+          );
+        }
       }
-
-      // Verificar perfil
-      const { data: perfil, error: perfilError } = await supabase
-        .from("profiles")
-        .select("rol, activo")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (perfilError || !perfil || !perfil.activo) {
-        await supabase.auth.signOut();
-        router.replace("/login");
-        return;
-      }
-
-      // Validar roles autorizados
-      if (perfil.rol !== "administrador" && perfil.rol !== "operador") {
-        router.replace("/");
-        return;
-      }
-
-      setUsuarioId(user.id);
-      setRol(perfil.rol as Rol);
-
-      // Consultar órdenes
-      const respuesta = await fetch("/api/ordenes", {
-        cache: "no-store",
-      });
-
-      const datos = await respuesta.json();
-
-      if (!respuesta.ok) {
-        throw new Error(
-          datos.error || "No se pudieron cargar las órdenes."
-        );
-      }
-
-      setOrdenes(datos.data ?? []);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Ocurrió un error al cargar las órdenes."
-      );
-    } finally {
-      setCargando(false);
     }
+
+    void verificarSesion();
+
+    return () => {
+      cancelado = true;
+    };
   }, [router]);
 
+  // Esperar a que el usuario deje de escribir antes de buscar.
   useEffect(() => {
-    void cargarOrdenes();
-  }, [cargarOrdenes]);
+    const valor = busqueda.trim();
 
-  const ordenesFiltradas = useMemo(() => {
-    const termino = busqueda.toLowerCase().trim();
+    if (valor === busquedaAplicada) return;
 
-    return ordenes.filter((orden) => {
-      const coincideBusqueda =
-        !termino ||
-        String(orden.numero_orden).includes(termino) ||
-        orden.nombre_conductor.toLowerCase().includes(termino) ||
-        orden.cedula_conductor.includes(termino) ||
-        orden.placa_vehiculo.toLowerCase().includes(termino) ||
-        orden.destino.toLowerCase().includes(termino);
+    const temporizador = setTimeout(() => {
+      setBusquedaAplicada(valor);
+      setPagina(1);
+    }, 350);
 
-      const coincideEstado =
-        filtroEstado === "todas" || orden.estado === filtroEstado;
+    return () => clearTimeout(temporizador);
+  }, [busqueda, busquedaAplicada]);
 
-      return coincideBusqueda && coincideEstado;
-    });
-  }, [ordenes, busqueda, filtroEstado]);
+  function cambiarFiltro(valor: EstadoOrden | "todas") {
+    setFiltroEstado(valor);
+    setPagina(1);
+  }
 
-  const totalOrdenes = ordenes.length;
+  const parametros = new URLSearchParams({
+    pagina: String(pagina),
+    por_pagina: String(POR_PAGINA),
+    estado: filtroEstado,
+  });
 
-  const pendientes = ordenes.filter(
-    (orden) => orden.estado === "pendiente"
-  ).length;
+  if (busquedaAplicada) parametros.set("q", busquedaAplicada);
 
-  const aprobadas = ordenes.filter(
-    (orden) => orden.estado === "aprobada"
-  ).length;
+  const listado = useListadoPaginado<RespuestaListado>(
+    rol ? `/api/ordenes?${parametros}` : null,
+    "No se pudieron cargar las órdenes."
+  );
 
-  const rechazadas = ordenes.filter(
-    (orden) => orden.estado === "rechazada"
-  ).length;
+  const ordenes = listado.datos?.data ?? [];
+  const totalResultado = listado.datos?.total ?? 0;
+  const cargando = !error && listado.cargandoInicial;
+  const errorVisible = error || listado.error;
 
-  const anuladas = ordenes.filter(
-    (orden) => orden.estado === "anulada"
-  ).length;
+  // Totales generales (no dependen de la página ni de los filtros).
+  const resumenEstados = listado.datos?.resumen;
+  const totalOrdenes = resumenEstados?.total ?? 0;
+  const pendientes = resumenEstados?.pendiente ?? 0;
+  const aprobadas = resumenEstados?.aprobada ?? 0;
+  const rechazadas = resumenEstados?.rechazada ?? 0;
+  const anuladas = resumenEstados?.anulada ?? 0;
 
   function formatoFecha(fecha: string) {
     const [anio, mes, dia] = fecha.split("-");
@@ -281,7 +266,15 @@ export default function OrdenesPage() {
       setOrdenParaAnular(null);
       setMotivoAnulacion("");
 
-      await cargarOrdenes();
+      // Si la orden sale del filtro y era la última de la página, volver una página.
+      const saleDelFiltro =
+        filtroEstado !== "todas" && filtroEstado !== "anulada";
+
+      if (saleDelFiltro && ordenes.length === 1 && pagina > 1) {
+        setPagina(pagina - 1);
+      } else {
+        listado.recargar();
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -372,10 +365,10 @@ export default function OrdenesPage() {
         </div>
 
         {/* MENSAJES */}
-        {error && (
+        {errorVisible && (
           <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
             <XCircle size={19} className="mt-0.5 shrink-0" />
-            <p>{error}</p>
+            <p>{errorVisible}</p>
           </div>
         )}
 
@@ -425,13 +418,13 @@ export default function OrdenesPage() {
 
               <button
                 type="button"
-                onClick={() => void cargarOrdenes()}
-                disabled={cargando}
+                onClick={listado.recargar}
+                disabled={cargando || listado.actualizando}
                 className="btn btn-secundario"
               >
                 <RefreshCw
                   size={16}
-                  className={cargando ? "animate-spin" : ""}
+                  className={listado.actualizando ? "animate-spin" : ""}
                 />
                 Actualizar
               </button>
@@ -460,7 +453,7 @@ export default function OrdenesPage() {
                     <button
                       key={opcion.valor}
                       type="button"
-                      onClick={() => setFiltroEstado(opcion.valor)}
+                      onClick={() => cambiarFiltro(opcion.valor)}
                       aria-pressed={activo}
                       className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
                         activo
@@ -490,7 +483,7 @@ export default function OrdenesPage() {
               <Loader2 size={30} className="animate-spin text-teal-600" />
               <p className="mt-3 text-sm">Cargando órdenes...</p>
             </div>
-          ) : ordenesFiltradas.length === 0 ? (
+          ) : ordenes.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-5 py-16 text-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400">
                 <FileText size={25} />
@@ -506,7 +499,11 @@ export default function OrdenesPage() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
+              <div
+                className={`overflow-x-auto transition-opacity ${
+                  listado.actualizando ? "opacity-60" : ""
+                }`}
+              >
                 <table className="tabla min-w-262.5">
                   <thead>
                     <tr>
@@ -520,7 +517,7 @@ export default function OrdenesPage() {
                   </thead>
 
                   <tbody className="divide-y divide-slate-100">
-                    {ordenesFiltradas.map((orden) => {
+                    {ordenes.map((orden) => {
                       const estado = aparienciaEstado[orden.estado];
                       const motivo =
                         orden.estado === "rechazada"
@@ -676,16 +673,18 @@ export default function OrdenesPage() {
                 </table>
               </div>
 
-              <div className="flex flex-col gap-1 border-t border-slate-100 px-6 py-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-                <span>
-                  Mostrando {ordenesFiltradas.length} de {totalOrdenes} órdenes
-                </span>
-                <span>
-                  {rol === "operador"
-                    ? "Visualizas únicamente tus órdenes."
-                    : "Tienes acceso administrativo a las órdenes."}
-                </span>
-              </div>
+              <Paginacion
+                pagina={pagina}
+                porPagina={listado.datos?.por_pagina ?? POR_PAGINA}
+                total={totalResultado}
+                actualizando={listado.actualizando}
+                onCambiar={setPagina}
+              >
+                {" · "}
+                {rol === "operador"
+                  ? "Visualizas únicamente tus órdenes."
+                  : "Tienes acceso administrativo a las órdenes."}
+              </Paginacion>
             </>
           )}
         </section>

@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { SOLO_ADMIN, verificarPermiso } from "@/lib/permisos";
 
 
 const usuarioSchema = z.object({
@@ -36,35 +37,14 @@ export async function POST(request: Request) {
     // 2. Verificar la sesión del administrador.
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const permiso = await verificarPermiso(
+      supabase,
+      SOLO_ADMIN,
+      "No tienes permisos para crear usuarios."
+    );
 
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: "Debes iniciar sesión para realizar esta operación." },
-        { status: 401 }
-      );
-    }
-
-    // 3. Verificar que sea administrador activo.
-    const { data: perfil, error: perfilError } = await supabase
-      .from("profiles")
-      .select("rol, activo")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (
-      perfilError ||
-      !perfil ||
-      !perfil.activo ||
-      perfil.rol !== "administrador"
-    ) {
-      return NextResponse.json(
-        { error: "No tienes permisos para crear usuarios." },
-        { status: 403 }
-      );
+    if (!permiso.autorizado) {
+      return permiso.respuesta;
     }
 
     // 4. Crear la cuenta directamente en Supabase Auth.
@@ -145,35 +125,14 @@ export async function GET() {
     // 1. Verificar la sesión del usuario.
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const permiso = await verificarPermiso(
+      supabase,
+      SOLO_ADMIN,
+      "No tienes permisos para consultar los usuarios."
+    );
 
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: "Debes iniciar sesión." },
-        { status: 401 }
-      );
-    }
-
-    // 2. Comprobar que sea administrador activo.
-    const { data: perfil, error: perfilError } = await supabase
-      .from("profiles")
-      .select("rol, activo")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (
-      perfilError ||
-      !perfil ||
-      !perfil.activo ||
-      perfil.rol !== "administrador"
-    ) {
-      return NextResponse.json(
-        { error: "No tienes permisos para consultar los usuarios." },
-        { status: 403 }
-      );
+    if (!permiso.autorizado) {
+      return permiso.respuesta;
     }
 
     // 3. Consultar los perfiles.

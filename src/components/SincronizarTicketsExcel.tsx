@@ -21,11 +21,18 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  Download,
 } from "lucide-react";
+import {
+  descargarPlantillaSincronizacion,
+  type TicketPlantilla,
+} from "@/lib/plantillas-excel-tickets";
 
 interface SincronizarTicketsExcelProps {
   compraId: string;
   numeroCompra: string;
+  // Tickets activos actuales: se usan para la plantilla descargable.
+  tickets: TicketPlantilla[];
   onSyncSuccess?: () => void;
 }
 
@@ -40,6 +47,7 @@ const COLOR_ESTADO: Record<EstadoFilaSincronizacion, string> = {
 export function SincronizarTicketsExcel({
   compraId,
   numeroCompra,
+  tickets,
   onSyncSuccess,
 }: SincronizarTicketsExcelProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -97,7 +105,7 @@ export function SincronizarTicketsExcel({
             </CardTitle>
           </div>
           <Badge variant="outline" className="text-xs font-normal">
-            Columnas: numero_ticket · galones (numero_compra opcional)
+            Columnas: Número ticket · Galones (Número compra opcional)
           </Badge>
         </div>
         <CardDescription>
@@ -137,6 +145,17 @@ export function SincronizarTicketsExcel({
                 Seleccionar Excel
               </>
             )}
+          </Button>
+
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={cargando}
+            onClick={() => descargarPlantillaSincronizacion(numeroCompra, tickets)}
+            className="gap-2 text-slate-600"
+          >
+            <Download className="h-4 w-4" />
+            Descargar tickets actuales
           </Button>
 
           {nombreArchivo && (

@@ -3,6 +3,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { SOLO_ADMIN, verificarPermiso } from "@/lib/permisos";
 
 // =====================================================
 // VALIDACIÓN Y PERMISOS PARA IMPORTAR / SINCRONIZAR TICKETS DESDE EXCEL
@@ -58,40 +59,6 @@ const solicitudExcelSchema = z.object({
     ),
 });
 
-type ClienteSupabase = Awaited<ReturnType<typeof createClient>>;
-
-async function verificarAdministrador(supabase: ClienteSupabase) {
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return { autorizado: false, status: 401, error: "Debes iniciar sesión." };
-  }
-
-  const { data: perfil, error: perfilError } = await supabase
-    .from("profiles")
-    .select("rol, activo")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (
-    perfilError ||
-    !perfil ||
-    !perfil.activo ||
-    perfil.rol !== "administrador"
-  ) {
-    return {
-      autorizado: false,
-      status: 403,
-      error: "No tienes permisos para administrar tickets de combustible.",
-    };
-  }
-
-  return { autorizado: true, status: 200, error: "" };
-}
-
 // Procesa una solicitud de Excel: verifica administrador, valida filas
 // y ejecuta la función SQL indicada con { p_filas }.
 export async function procesarSolicitudExcel(
@@ -101,7 +68,11 @@ export async function procesarSolicitudExcel(
   try {
     const supabase = await createClient();
 
-    const autorizacion = await verificarAdministrador(supabase);
+    const autorizacion = await verificarPermiso(
+      supabase,
+      SOLO_ADMIN,
+      "No tienes permisos para administrar tickets de combustible."
+    );
 
     if (!autorizacion.autorizado) {
       return NextResponse.json(
@@ -207,7 +178,11 @@ export async function procesarSincronizacionExcel(request: Request) {
   try {
     const supabase = await createClient();
 
-    const autorizacion = await verificarAdministrador(supabase);
+    const autorizacion = await verificarPermiso(
+      supabase,
+      SOLO_ADMIN,
+      "No tienes permisos para administrar tickets de combustible."
+    );
 
     if (!autorizacion.autorizado) {
       return NextResponse.json(

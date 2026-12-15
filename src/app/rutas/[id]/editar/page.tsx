@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
+import { obtenerSesion } from "@/lib/sesion-cliente";
 import {
   ArrowLeft,
   Route,
@@ -37,31 +37,14 @@ function EditarRutaContenido() {
 
   useEffect(() => {
     async function verificarAcceso() {
-      const supabase = createClient();
+      const sesion = await obtenerSesion();
 
-      const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser();
-
-      if (authError || !user) {
+      if (!sesion) {
         router.replace("/login");
         return;
       }
 
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("rol, activo")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (profileError || !profile || !profile.activo) {
-        await supabase.auth.signOut();
-        router.replace("/login");
-        return;
-      }
-
-      if (profile.rol !== "administrador") {
+      if (sesion.rol !== "administrador") {
         router.replace("/");
         return;
       }

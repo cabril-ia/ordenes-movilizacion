@@ -1,6 +1,7 @@
 
 import { NextResponse, connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { TODOS_LOS_ROLES, verificarPermiso } from "@/lib/permisos";
 
 type VehiculoMasUtilizado = {
   vehiculo_id: string | null;
@@ -47,34 +48,14 @@ export async function GET(request: Request) {
 
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const permiso = await verificarPermiso(
+      supabase,
+      TODOS_LOS_ROLES,
+      "No tienes permisos para consultar el dashboard."
+    );
 
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: "No has iniciado sesión." },
-        { status: 401 }
-      );
-    }
-
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("rol, activo")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (
-      profileError ||
-      !profile ||
-      !profile.activo ||
-      !["administrador", "operador"].includes(profile.rol)
-    ) {
-      return NextResponse.json(
-        { error: "No tienes permisos para consultar el dashboard." },
-        { status: 403 }
-      );
+    if (!permiso.autorizado) {
+      return permiso.respuesta;
     }
 
     const { data, error } = await supabase.rpc(

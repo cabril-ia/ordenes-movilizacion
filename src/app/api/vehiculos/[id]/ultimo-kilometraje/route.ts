@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { TODOS_LOS_ROLES, verificarPermiso } from "@/lib/permisos";
 
 type Params = {
   params: Promise<{ id: string }>;
@@ -11,36 +12,14 @@ export async function GET(request: Request, { params }: Params) {
 
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const permiso = await verificarPermiso(
+      supabase,
+      TODOS_LOS_ROLES,
+      "No tienes permisos para consultar este kilometraje."
+    );
 
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: "No has iniciado sesión." },
-        { status: 401 }
-      );
-    }
-
-    const { data: perfil, error: perfilError } = await supabase
-      .from("profiles")
-      .select("rol, activo")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (perfilError || !perfil || !perfil.activo) {
-      return NextResponse.json(
-        { error: "Usuario inactivo o perfil no disponible." },
-        { status: 403 }
-      );
-    }
-
-    if (!["administrador", "operador"].includes(perfil.rol)) {
-      return NextResponse.json(
-        { error: "No tienes permisos para consultar este kilometraje." },
-        { status: 403 }
-      );
+    if (!permiso.autorizado) {
+      return permiso.respuesta;
     }
 
     const url = new URL(request.url);

@@ -1,6 +1,7 @@
 
 import { NextResponse, connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { TODOS_LOS_ROLES, verificarPermiso } from "@/lib/permisos";
 
 type OrdenPorEstado = {
   estado: string;
@@ -13,34 +14,14 @@ export async function GET(request: Request) {
   try {
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const permiso = await verificarPermiso(
+      supabase,
+      TODOS_LOS_ROLES,
+      "No tienes permisos para consultar estas estadísticas."
+    );
 
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: "No autorizado." },
-        { status: 401 }
-      );
-    }
-
-    const { data: perfil, error: perfilError } = await supabase
-      .from("profiles")
-      .select("rol, activo")
-      .eq("id", user.id)
-      .single();
-
-    if (
-      perfilError ||
-      !perfil ||
-      !perfil.activo ||
-      !["administrador", "operador"].includes(perfil.rol)
-    ) {
-      return NextResponse.json(
-        { error: "No tienes permisos para consultar estas estadísticas." },
-        { status: 403 }
-      );
+    if (!permiso.autorizado) {
+      return permiso.respuesta;
     }
 
     const { searchParams } = new URL(request.url);

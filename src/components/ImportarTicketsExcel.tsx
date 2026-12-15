@@ -8,7 +8,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { FileSpreadsheet, Upload, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { FileSpreadsheet, Upload, CheckCircle2, AlertCircle, Loader2, Download } from 'lucide-react';
+import { descargarPlantillaImportacion } from '@/lib/plantillas-excel-tickets';
 
 interface ImportarTicketsExcelProps {
   onImportSuccess?: () => void;
@@ -60,7 +61,7 @@ export function ImportarTicketsExcel({ onImportSuccess }: ImportarTicketsExcelPr
             </CardTitle>
           </div>
           <Badge variant="outline" className="text-xs font-normal">
-            Columnas: numero_compra · numero_ticket · galones
+            Columnas: Número compra · Número ticket · Galones
           </Badge>
         </div>
         <CardDescription>
@@ -98,6 +99,17 @@ export function ImportarTicketsExcel({ onImportSuccess }: ImportarTicketsExcelPr
                 Seleccionar archivo Excel
               </>
             )}
+          </Button>
+
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={cargando}
+            onClick={descargarPlantillaImportacion}
+            className="gap-2 text-slate-600"
+          >
+            <Download className="h-4 w-4" />
+            Descargar plantilla
           </Button>
 
           {nombreArchivo && (

@@ -2,52 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { createClient } from "@/lib/supabase/server";
-
-// =====================================================
-// VERIFICAR USUARIO Y PERMISOS
-// =====================================================
-
-async function verificarUsuario() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return {
-      supabase,
-      error: NextResponse.json(
-        { error: "No autorizado. Inicia sesión nuevamente." },
-        { status: 401 }
-      ),
-    };
-  }
-
-  const { data: perfil, error: perfilError } = await supabase
-    .from("profiles")
-    .select("rol, activo")
-    .eq("id", user.id)
-    .single();
-
-  if (
-    perfilError ||
-    !perfil ||
-    !perfil.activo ||
-    !["administrador", "operador"].includes(perfil.rol)
-  ) {
-    return {
-      supabase,
-      error: NextResponse.json(
-        { error: "No tienes permisos para consultar esta orden." },
-        { status: 403 }
-      ),
-    };
-  }
-
-  return { supabase, error: null };
-}
+import { TODOS_LOS_ROLES, exigirPermiso, verificarPermiso } from "@/lib/permisos";
 
 // =====================================================
 // CONSULTAR ORDEN DE COMBUSTIBLE POR ID
@@ -58,8 +13,11 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { supabase, error: permisoError } =
-      await verificarUsuario();
+    const { supabase, respuesta: permisoError } =
+      await exigirPermiso(
+        TODOS_LOS_ROLES,
+        "No tienes permisos para consultar esta orden."
+      );
 
     if (permisoError) {
       return permisoError;
@@ -245,35 +203,17 @@ export async function PATCH(
   try {
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const permiso = await verificarPermiso(
+      supabase,
+      TODOS_LOS_ROLES,
+      "No tienes permisos para editar esta orden."
+    );
 
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: "No autorizado. Inicia sesión nuevamente." },
-        { status: 401 }
-      );
+    if (!permiso.autorizado) {
+      return permiso.respuesta;
     }
 
-    const { data: perfil, error: perfilError } = await supabase
-      .from("profiles")
-      .select("rol, activo")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (
-      perfilError ||
-      !perfil ||
-      !perfil.activo ||
-      !["administrador", "operador"].includes(perfil.rol)
-    ) {
-      return NextResponse.json(
-        { error: "No tienes permisos para editar esta orden." },
-        { status: 403 }
-      );
-    }
+    const { user, perfil } = permiso;
 
     const { id } = await params;
 

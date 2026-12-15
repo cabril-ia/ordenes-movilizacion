@@ -1,87 +1,21 @@
 "use client";
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Breadcrumbs from "@/components/Breadcrumbs";
-import { EtiquetaVigencia, ResumenVencimientos } from "@/components/AvisoVigencia";
+import { ResumenVencimientos } from "@/components/AvisoVigencia";
 import { useConfirmar } from "@/components/ConfirmDialog";
 import { createClient } from "@/lib/supabase/client";
+import { obtenerSesion } from "@/lib/sesion-cliente";
+import { Plus, CarFront, CheckCircle2, XCircle } from "lucide-react";
 import {
-  Plus,
-  Search,
-  RefreshCw,
-  Pencil,
-  Power,
-  CarFront,
-  CheckCircle2,
-  XCircle,
-  X,
-  Loader2,
-  Hash,
-  FileText,
-} from "lucide-react";
-
-type TipoVehiculo = {
-  id: string;
-  nombre: string;
-};
-
-type Conductor = {
-  id: string;
-  cedula: string;
-  nombre: string;
-  activo: boolean;
-};
-
-type Vehiculo = {
-  id: string;
-  placa: string;
-  registro: string;
-  anio_fabricacion: number | null;
-  modelo: string | null;
-  marca: string | null;
-  color: string | null;
-  vigencia_matricula: string | null;
-  tipo_vehiculo_id: string | null;
-  conductor_responsable_id: string | null;
-  tipos_vehiculo: {
-    id: string;
-    nombre: string;
-  } | null;
-  conductor_responsable: {
-    id: string;
-    cedula: string;
-    nombre: string;
-    activo: boolean;
-  } | null;
-  activo: boolean;
-  created_at: string;
-  updated_at: string;
-};
-
-type FormularioVehiculo = {
-  placa: string;
-  registro: string;
-  anio_fabricacion: string;
-  modelo: string;
-  marca: string;
-  color: string;
-  vigencia_matricula: string;
-  tipo_vehiculo_id: string;
-  conductor_responsable_id: string;
-};
-
-const formularioInicial: FormularioVehiculo = {
-  placa: "",
-  registro: "",
-  anio_fabricacion: "",
-  modelo: "",
-  marca: "",
-  color: "",
-  vigencia_matricula: "",
-  tipo_vehiculo_id: "",
-  conductor_responsable_id: "",
-};
+  type TipoVehiculo,
+  type Conductor,
+  type Vehiculo,
+  type FormularioVehiculo,
+  formularioInicial,
+} from "./_componentes/tipos";
+import TablaVehiculos from "./_componentes/TablaVehiculos";
+import ModalVehiculo from "./_componentes/ModalVehiculo";
 
 export default function VehiculosPage() {
   const router = useRouter();
@@ -176,31 +110,14 @@ export default function VehiculosPage() {
 
   useEffect(() => {
     async function verificarAcceso() {
-      const supabase = createClient();
+      const sesion = await obtenerSesion();
 
-      const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser();
-
-      if (authError || !user) {
+      if (!sesion) {
         router.replace("/login");
         return;
       }
 
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("rol, activo")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (profileError || !profile || !profile.activo) {
-        await supabase.auth.signOut();
-        router.replace("/login");
-        return;
-      }
-
-      if (profile.rol !== "administrador") {
+      if (sesion.rol !== "administrador") {
         router.replace("/");
         return;
       }
@@ -569,543 +486,41 @@ export default function VehiculosPage() {
           />
         )}
 
-        {/* LISTADO */}
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-200 p-5">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 className="font-semibold text-slate-900">
-                  Vehículos registrados
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Consulta y administra los vehículos registrados.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  void cargarVehiculos();
-                  void cargarTiposVehiculo();
-                  void cargarConductores();
-                }}
-                disabled={cargando || cargandoConductores}
-                className="btn btn-secundario"
-              >
-                <RefreshCw
-                  size={16}
-                  className={cargando || cargandoConductores ? "animate-spin" : ""}
-                />
-                Actualizar
-              </button>
-            </div>
-
-            <div className="relative mt-5">
-              <Search
-                size={18}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                type="text"
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar por placa, registro, tipo, marca, modelo, color, conductor o cédula..."
-                className="campo w-full pl-10 pr-4"
-              />
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              {[
-                { valor: "activos", etiqueta: "Activos", total: vehiculosActivos },
-                { valor: "inactivos", etiqueta: "Inactivos", total: vehiculosInactivos },
-                { valor: "todos", etiqueta: "Todos", total: totalVehiculos },
-              ].map((opcion) => {
-                const activo = filtroEstado === opcion.valor;
-
-                return (
-                  <button
-                    key={opcion.valor}
-                    type="button"
-                    onClick={() => setFiltroEstado(opcion.valor as "activos" | "inactivos" | "todos")}
-                    aria-pressed={activo}
-                    className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
-                      activo
-                        ? "bg-teal-700 text-white"
-                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    {opcion.etiqueta}
-                    <span
-                      className={`rounded-full px-1.5 text-xs ${
-                        activo
-                          ? "bg-white/20 text-white"
-                          : "bg-slate-100 text-slate-500"
-                      }`}
-                    >
-                      {opcion.total}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {cargando ? (
-            <div className="flex flex-col items-center justify-center py-16 text-slate-500">
-              <Loader2 size={30} className="animate-spin text-teal-600" />
-              <p className="mt-3 text-sm">Cargando vehículos...</p>
-            </div>
-          ) : vehiculosFiltrados.length === 0 ? (
-            <div className="flex flex-col items-center justify-center px-5 py-16 text-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                <CarFront size={25} />
-              </div>
-              <h3 className="mt-4 font-semibold text-slate-800">
-                No se encontraron vehículos
-              </h3>
-              <p className="mt-1 text-sm text-slate-500">
-                {busqueda || filtroEstado !== "todos"
-                  ? "Prueba con otra búsqueda o cambia el filtro."
-                  : "Todavía no hay vehículos registrados."}
-              </p>
-            </div>
-          ) : (
-            <>
-              <div className="overflow-x-auto">
-                <table className="tabla min-w-200">
-                  <thead>
-                    <tr>
-                      <th>Vehículo</th>
-                      <th>Conductor responsable</th>
-                      <th>Registro</th>
-                      <th>Vigencia matrícula</th>
-                      <th>Fecha de registro</th>
-                      <th className="text-right">Acciones</th>
-                    </tr>
-                  </thead>
-
-                  <tbody className="divide-y divide-slate-100">
-                    {vehiculosFiltrados.map((vehiculo) => (
-                      <tr
-                        key={vehiculo.id}
-                        className="transition hover:bg-slate-50/70"
-                      >
-                        {/* VEHÍCULO */}
-                        <td>
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
-                              <CarFront size={19} />
-                            </div>
-                            <div className="min-w-0">
-                              <p className="font-semibold text-slate-800">
-                                {vehiculo.placa}
-                              </p>
-                              <p className="text-xs text-slate-400">
-                                {[
-                                  vehiculo.tipos_vehiculo?.nombre,
-                                  [vehiculo.marca, vehiculo.modelo]
-                                    .filter(Boolean)
-                                    .join(" "),
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ") || "Sin marca ni modelo"}
-                              </p>
-                              <p className="text-xs text-slate-400">
-                                {[vehiculo.anio_fabricacion, vehiculo.color]
-                                  .filter(Boolean)
-                                  .join(" · ") || "Sin detalles adicionales"}
-                              </p>
-                              <span
-                                className={`badge mt-1 px-2 py-0.5 font-medium ${
-                                  vehiculo.activo
-                                    ? "bg-emerald-50 text-emerald-700"
-                                    : "bg-slate-100 text-slate-600"
-                                }`}
-                              >
-                                {vehiculo.activo ? "Activo" : "Inactivo"}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-
-                        {/* CONDUCTOR RESPONSABLE */}
-                        <td className="px-4 py-3">
-                          {vehiculo.conductor_responsable ? (
-                            <div>
-                              <p className="font-medium text-slate-800">
-                                {vehiculo.conductor_responsable.nombre}
-                              </p>
-                              <p className="text-xs text-slate-500">
-                                {vehiculo.conductor_responsable.cedula}
-                              </p>
-                            </div>
-                          ) : (
-                            <span className="text-xs text-amber-600">
-                              Sin asignar
-                            </span>
-                          )}
-                        </td>
-
-                        {/* REGISTRO */}
-                        <td className="font-medium text-slate-700">
-                          {vehiculo.registro}
-                        </td>
-
-                        {/* MATRÍCULA */}
-                        <td className="text-slate-600">
-                          {vehiculo.vigencia_matricula ? (
-                            formatoFecha(vehiculo.vigencia_matricula)
-                          ) : (
-                            <span className="text-slate-400">No registrada</span>
-                          )}
-                          {vehiculo.activo && (
-                            <div>
-                              <EtiquetaVigencia fecha={vehiculo.vigencia_matricula} />
-                            </div>
-                          )}
-                        </td>
-
-                        {/* FECHA DE REGISTRO */}
-                        <td className="text-slate-600">
-                          {formatoFecha(vehiculo.created_at)}
-                        </td>
-
-                        {/* ACCIONES */}
-                        <td>
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => abrirEdicion(vehiculo)}
-                              title="Editar vehículo"
-                              className={claseAccion}
-                            >
-                              <Pencil size={16} />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => void cambiarEstado(vehiculo)}
-                              disabled={cambiandoEstado === vehiculo.id}
-                              title={vehiculo.activo ? "Desactivar vehículo" : "Activar vehículo"}
-                              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                                vehiculo.activo
-                                  ? "border-slate-200 text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
-                                  : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
-                              }`}
-                            >
-                              {cambiandoEstado === vehiculo.id ? (
-                                <Loader2 size={16} className="animate-spin" />
-                              ) : (
-                                <Power size={16} />
-                              )}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="flex flex-col gap-1 border-t border-slate-100 px-6 py-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-                <span>
-                  Mostrando {vehiculosFiltrados.length} de {totalVehiculos} vehículos
-                </span>
-                <span>Los vehículos inactivos se conservan en el sistema.</span>
-              </div>
-            </>
-          )}
-        </section>
+        <TablaVehiculos
+          vehiculosFiltrados={vehiculosFiltrados}
+          totalVehiculos={totalVehiculos}
+          vehiculosActivos={vehiculosActivos}
+          vehiculosInactivos={vehiculosInactivos}
+          busqueda={busqueda}
+          setBusqueda={setBusqueda}
+          filtroEstado={filtroEstado}
+          setFiltroEstado={setFiltroEstado}
+          cargando={cargando}
+          cargandoConductores={cargandoConductores}
+          cargarVehiculos={cargarVehiculos}
+          cargarTiposVehiculo={cargarTiposVehiculo}
+          cargarConductores={cargarConductores}
+          abrirEdicion={abrirEdicion}
+          cambiarEstado={cambiarEstado}
+          cambiandoEstado={cambiandoEstado}
+          claseAccion={claseAccion}
+          formatoFecha={formatoFecha}
+        />
       </div>
 
-      {/* Modal de registro y edición */}
-      {modalAbierto && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) cerrarModal();
-          }}
-        >
-          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex shrink-0 items-start justify-between border-b border-slate-200 px-5 py-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-                  <CarFront size={20} />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900">
-                    {vehiculoSeleccionado
-                      ? "Editar vehículo"
-                      : "Registrar vehículo"}
-                  </h2>
-                  <p className="text-sm text-slate-500">
-                    Completa la información del vehículo institucional.
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={cerrarModal}
-                disabled={guardando}
-                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <form
-              onSubmit={guardarVehiculo}
-              className="flex min-h-0 flex-1 flex-col"
-            >
-              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-                {error && (
-                  <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                    <XCircle size={18} className="shrink-0" />
-                    {error}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                      Placa del vehículo
-                    </label>
-                    <div className="relative">
-                      <Hash
-                        size={17}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                      />
-                      <input
-                        type="text"
-                        required
-                        maxLength={15}
-                        value={formulario.placa}
-                        onChange={(e) =>
-                          setFormulario((prev) => ({
-                            ...prev,
-                            placa: e.target.value.toUpperCase(),
-                          }))
-                        }
-                        placeholder="Ej. ABC-1234"
-                        className="campo w-full pl-10 pr-3 uppercase placeholder:normal-case"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                      Número de registro
-                    </label>
-                    <div className="relative">
-                      <FileText
-                        size={17}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                      />
-                      <input
-                        type="text"
-                        required
-                        maxLength={20}
-                        value={formulario.registro}
-                        onChange={(e) =>
-                          setFormulario((prev) => ({
-                            ...prev,
-                            registro: e.target.value,
-                          }))
-                        }
-                        placeholder="Ej. 001-2026"
-                        className="campo w-full pl-10 pr-3"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                      Tipo de vehículo
-                    </label>
-
-                    <select
-                      value={formulario.tipo_vehiculo_id}
-                      onChange={(e) =>
-                        setFormulario({
-                          ...formulario,
-                          tipo_vehiculo_id: e.target.value,
-                        })
-                      }
-                      className="campo w-full"
-                    >
-                      <option value="">Sin especificar</option>
-
-                      {tiposVehiculo.map((tipo) => (
-                        <option key={tipo.id} value={tipo.id}>
-                          {tipo.nombre}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                      Conductor responsable
-                    </label>
-
-                    <select
-                      required
-                      value={formulario.conductor_responsable_id}
-                      onChange={(e) =>
-                        setFormulario((prev) => ({
-                          ...prev,
-                          conductor_responsable_id: e.target.value,
-                        }))
-                      }
-                      disabled={cargandoConductores}
-                      className="campo w-full"
-                    >
-                      <option value="">
-                        {cargandoConductores
-                          ? "Cargando conductores..."
-                          : "Selecciona un conductor"}
-                      </option>
-
-                      {conductoresDisponibles.map((conductor) => (
-                        <option key={conductor.id} value={conductor.id}>
-                          {conductor.nombre} ({conductor.cedula})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                      Año de fabricación
-                    </label>
-                    <input
-                      type="number"
-                      min="1900"
-                      max={new Date().getFullYear() + 1}
-                      value={formulario.anio_fabricacion}
-                      onChange={(e) =>
-                        setFormulario((prev) => ({
-                          ...prev,
-                          anio_fabricacion: e.target.value,
-                        }))
-                      }
-                      placeholder="Ej. 2022"
-                      className="campo w-full"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                      Marca
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={60}
-                      value={formulario.marca}
-                      onChange={(e) =>
-                        setFormulario((prev) => ({
-                          ...prev,
-                          marca: e.target.value,
-                        }))
-                      }
-                      placeholder="Ej. Toyota"
-                      className="campo w-full"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                      Modelo
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={60}
-                      value={formulario.modelo}
-                      onChange={(e) =>
-                        setFormulario((prev) => ({
-                          ...prev,
-                          modelo: e.target.value,
-                        }))
-                      }
-                      placeholder="Ej. Hilux"
-                      className="campo w-full"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                      Color
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={40}
-                      value={formulario.color}
-                      onChange={(e) =>
-                        setFormulario((prev) => ({
-                          ...prev,
-                          color: e.target.value,
-                        }))
-                      }
-                      placeholder="Ej. Blanco"
-                      className="campo w-full"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-slate-700">
-                      Vigencia de matrícula
-                    </label>
-                    <input
-                      type="date"
-                      value={formulario.vigencia_matricula}
-                      onChange={(e) =>
-                        setFormulario((prev) => ({
-                          ...prev,
-                          vigencia_matricula: e.target.value,
-                        }))
-                      }
-                      className="campo w-full"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  onClick={cerrarModal}
-                  disabled={guardando}
-                  className="btn btn-secundario"
-                >
-                  Cancelar
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={guardando}
-                  className="btn btn-primario"
-                >
-                  {guardando && (
-                    <Loader2 size={17} className="animate-spin" />
-                  )}
-                  {guardando
-                    ? "Guardando..."
-                    : vehiculoSeleccionado
-                      ? "Guardar cambios"
-                      : "Registrar vehículo"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <ModalVehiculo
+        modalAbierto={modalAbierto}
+        vehiculoSeleccionado={vehiculoSeleccionado}
+        formulario={formulario}
+        setFormulario={setFormulario}
+        tiposVehiculo={tiposVehiculo}
+        conductoresDisponibles={conductoresDisponibles}
+        cargandoConductores={cargandoConductores}
+        guardando={guardando}
+        error={error}
+        cerrarModal={cerrarModal}
+        guardarVehiculo={guardarVehiculo}
+      />
     </main>
   );
 }

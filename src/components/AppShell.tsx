@@ -4,6 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { obtenerSesion, olvidarSesion } from "@/lib/sesion-cliente";
+import CampanaAvisos from "@/components/CampanaAvisos";
 import {
   LayoutDashboard,
   FileText,
@@ -119,25 +121,13 @@ function ShellConMenu({
     let activo = true;
 
     async function cargarPerfil() {
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      // La misma consulta la reutilizan las pantallas: no se repite.
+      const sesion = await obtenerSesion();
 
-      if (!user) return;
+      if (!activo || !sesion) return;
 
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("nombre, rol")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (!activo || !profile) return;
-
-      setNombre(profile.nombre || "Usuario");
-      if (profile.rol === "administrador" || profile.rol === "operador") {
-        setRol(profile.rol);
-      }
+      setNombre(sesion.nombre);
+      setRol(sesion.rol);
     }
 
     void cargarPerfil();
@@ -168,6 +158,7 @@ function ShellConMenu({
 
     const supabase = createClient();
     const { error } = await supabase.auth.signOut();
+    olvidarSesion();
 
     if (error) {
       console.error("Error al cerrar sesión:", error.message);
@@ -360,6 +351,8 @@ function ShellConMenu({
           </div>
 
           <div className="ml-auto flex items-center gap-3">
+            <CampanaAvisos pathname={pathname} />
+
             <div className="hidden text-right sm:block">
               <p className="text-sm font-semibold text-slate-700">{nombre}</p>
               <p className="text-xs capitalize text-slate-400">

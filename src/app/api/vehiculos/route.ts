@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { SOLO_ADMIN, TODOS_LOS_ROLES, exigirPermiso, verificarPermiso } from "@/lib/permisos";
 
 const textoOpcional = (max: number) =>
   z.string().trim().max(max).nullish().transform((value) => value || null);
@@ -35,68 +36,14 @@ const vehiculoSchema = z.object({
   conductor_responsable_id: z.string().uuid(),
 }).strict();
 
-async function verificarAdministrador() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return {
-      autorizado: false as const,
-      supabase,
-      respuesta: NextResponse.json(
-        { error: "No has iniciado sesión." },
-        { status: 401 }
-      ),
-    };
-  }
-
-  const { data: perfil, error: perfilError } = await supabase
-    .from("profiles")
-    .select("rol, activo")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (
-    perfilError ||
-    !perfil ||
-    !perfil.activo ||
-    perfil.rol !== "administrador"
-  ) {
-    return {
-      autorizado: false as const,
-      supabase,
-      respuesta: NextResponse.json(
-        { error: "No tienes permisos para realizar esta operación." },
-        { status: 403 }
-      ),
-    };
-  }
-
-  return {
-    autorizado: true as const,
-    supabase,
-    respuesta: null,
-  };
-}
-
 // GET: consultar vehículos
 export async function GET() {
   const supabase = await createClient();
 
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  const permiso = await verificarPermiso(supabase, TODOS_LOS_ROLES);
 
-  if (authError || !user) {
-    return NextResponse.json(
-      { error: "No has iniciado sesión." },
-      { status: 401 }
-    );
+  if (!permiso.autorizado) {
+    return permiso.respuesta;
   }
 
   const { data, error } = await supabase
@@ -143,7 +90,10 @@ export async function GET() {
 // POST: registrar vehículo
 export async function POST(request: Request) {
   const { autorizado, supabase, respuesta } =
-    await verificarAdministrador();
+    await exigirPermiso(
+      SOLO_ADMIN,
+      "No tienes permisos para realizar esta operación."
+    );
 
   if (!autorizado) {
     return respuesta;

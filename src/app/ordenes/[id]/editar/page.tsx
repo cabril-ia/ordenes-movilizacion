@@ -20,6 +20,7 @@ import {
   CalendarDays,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { obtenerSesion } from "@/lib/sesion-cliente";
 
 type Conductor = {
   id: string;
@@ -116,7 +117,6 @@ function EditarOrdenContenido() {
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
-  const [rol, setRol] = useState("");
 
   const [fecha, setFecha] = useState("");
   const [unidadAdministrativa, setUnidadAdministrativa] = useState("");
@@ -222,37 +222,20 @@ function EditarOrdenContenido() {
 
         const supabase = createClient();
 
-        const {
-          data: { user },
-          error: authError,
-        } = await supabase.auth.getUser();
+        const sesion = await obtenerSesion();
 
-        if (authError || !user) {
-          router.replace("/login");
-          return;
-        }
-
-        const { data: perfil, error: perfilError } = await supabase
-          .from("profiles")
-          .select("rol, activo")
-          .eq("id", user.id)
-          .maybeSingle();
-
-        if (perfilError || !perfil || !perfil.activo) {
-          await supabase.auth.signOut();
+        if (!sesion) {
           router.replace("/login");
           return;
         }
 
         if (
-          perfil.rol !== "administrador" &&
-          perfil.rol !== "operador"
+          sesion.rol !== "administrador" &&
+          sesion.rol !== "operador"
         ) {
           router.replace("/");
           return;
         }
-
-        setRol(perfil.rol);
 
         const [
           respuestaOrdenes,
@@ -261,7 +244,7 @@ function EditarOrdenContenido() {
           respuestaFuncionarios,
           respuestaRutas,
         ] = await Promise.all([
-          fetch("/api/ordenes", { cache: "no-store" }),
+          fetch(`/api/ordenes/${ordenId}`, { cache: "no-store" }),
           fetch("/api/conductores", { cache: "no-store" }),
           fetch("/api/vehiculos", { cache: "no-store" }),
           fetch("/api/funcionarios", { cache: "no-store" }),
@@ -271,9 +254,6 @@ function EditarOrdenContenido() {
             .order("nombre", { ascending: true }),
         ]);
 
-        if (!respuestaOrdenes.ok) {
-          throw new Error("No se pudieron consultar las órdenes.");
-        }
 
         if (!respuestaConductores.ok) {
           throw new Error("No se pudieron cargar los conductores.");
@@ -292,15 +272,19 @@ function EditarOrdenContenido() {
         }
 
         const datosOrdenes = await respuestaOrdenes.json();
+
+        if (!respuestaOrdenes.ok) {
+          throw new Error(
+            datosOrdenes.error ??
+              "La orden no existe o no tienes permiso para consultarla."
+          );
+        }
         const datosConductores = await respuestaConductores.json();
         const datosVehiculos = await respuestaVehiculos.json();
         const datosFuncionarios = await respuestaFuncionarios.json();
         const datosRutas: Ruta[] = respuestaRutas.data ?? [];
 
-        const ordenEncontrada: Orden | undefined =
-          (datosOrdenes.data ?? []).find(
-            (item: Orden) => item.id === ordenId
-          );
+        const ordenEncontrada: Orden | undefined = datosOrdenes.data?.orden;
 
         if (!ordenEncontrada) {
           throw new Error(
@@ -308,8 +292,8 @@ function EditarOrdenContenido() {
           );
         }
 
-        if (perfil.rol === "operador") {
-          if (ordenEncontrada.creado_por !== user.id) {
+        if (sesion.rol === "operador") {
+          if (ordenEncontrada.creado_por !== sesion.usuarioId) {
             throw new Error(
               "No tienes permiso para editar una orden creada por otro usuario."
             );
@@ -322,7 +306,7 @@ function EditarOrdenContenido() {
           }
         }
 
-        if (perfil.rol === "administrador") {
+        if (sesion.rol === "administrador") {
           if (
             ordenEncontrada.estado !== "pendiente" &&
             ordenEncontrada.estado !== "rechazada"

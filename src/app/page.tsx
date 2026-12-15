@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
+import { obtenerSesion } from "@/lib/sesion-cliente";
+import type { ResumenEstados } from "@/lib/paginacion";
 import {
   FileText,
   Users,
@@ -134,55 +135,30 @@ export default function Home() {
 
   const [nombre, setNombre] = useState("Usuario");
   const [rol, setRol] = useState<Rol | null>(null);
-  const [ordenes, setOrdenes] = useState<Orden[]>([]);
+  // Solo las 6 más recientes y los totales: no se descargan todas las órdenes.
+  const [ordenesRecientes, setOrdenesRecientes] = useState<Orden[]>([]);
+  const [resumen, setResumen] = useState<ResumenEstados | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [errorOrdenes, setErrorOrdenes] = useState("");
 
   useEffect(() => {
     async function cargarPanel() {
-      const supabase = createClient();
       let redirigiendo = false;
 
       try {
-        const {
-          data: { user },
-          error: authError,
-        } = await supabase.auth.getUser();
+        const sesion = await obtenerSesion();
 
-        if (authError || !user) {
+        if (!sesion) {
           redirigiendo = true;
           router.replace("/login");
           return;
         }
 
-        const { data: profile, error } = await supabase
-          .from("profiles")
-          .select("nombre, rol, activo")
-          .eq("id", user.id)
-          .maybeSingle();
+        setNombre(sesion.nombre);
+        setRol(sesion.rol);
 
-        if (error || !profile || !profile.activo) {
-          await supabase.auth.signOut();
-          redirigiendo = true;
-          router.replace("/login");
-          return;
-        }
-
-        if (
-          profile.rol !== "administrador" &&
-          profile.rol !== "operador"
-        ) {
-          await supabase.auth.signOut();
-          redirigiendo = true;
-          router.replace("/login");
-          return;
-        }
-
-        setNombre(profile.nombre || "Usuario");
-        setRol(profile.rol as Rol);
-
-        const response = await fetch("/api/ordenes", {
+        const response = await fetch("/api/ordenes?pagina=1&por_pagina=6", {
           method: "GET",
           cache: "no-store",
         });
@@ -195,7 +171,8 @@ export default function Home() {
           );
         }
 
-        setOrdenes(resultado.data ?? []);
+        setOrdenesRecientes(resultado.data ?? []);
+        setResumen(resultado.resumen ?? null);
       } catch (error) {
         console.error("Error cargando el panel:", error);
 
@@ -218,35 +195,33 @@ export default function Home() {
   const estadisticas = [
     {
       title: "Órdenes registradas",
-      value: ordenes.length,
+      value: resumen?.total ?? 0,
       description: "Total de órdenes disponibles",
       icon: ClipboardList,
       color: "bg-teal-50 text-teal-700",
     },
     {
       title: "Pendientes",
-      value: ordenes.filter((orden) => orden.estado === "pendiente").length,
+      value: resumen?.pendiente ?? 0,
       description: "Órdenes pendientes",
       icon: Clock3,
       color: "bg-amber-50 text-amber-700",
     },
     {
       title: "Aprobadas",
-      value: ordenes.filter((orden) => orden.estado === "aprobada").length,
+      value: resumen?.aprobada ?? 0,
       description: "Órdenes aprobadas",
       icon: CheckCircle2,
       color: "bg-emerald-50 text-emerald-700",
     },
     {
       title: "Rechazadas",
-      value: ordenes.filter((orden) => orden.estado === "rechazada").length,
+      value: resumen?.rechazada ?? 0,
       description: "Órdenes rechazadas",
       icon: XCircle,
       color: "bg-red-50 text-red-700",
     },
   ];
-
-  const ordenesRecientes = ordenes.slice(0, 6);
 
   if (loadingUser) {
     return (

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { createClient } from "@/lib/supabase/server";
+import { SOLO_ADMIN, verificarPermiso } from "@/lib/permisos";
 
 const funcionarioSchema = z.object({
   cedula: z.string().trim().regex(
@@ -19,48 +20,6 @@ const estadoSchema = z.object({
   activo: z.boolean(),
 });
 
-async function verificarAdministrador(
-  supabase: Awaited<ReturnType<typeof createClient>>
-) {
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return {
-      autorizado: false,
-      status: 401,
-      error: "Debes iniciar sesión.",
-    };
-  }
-
-  const { data: perfil, error: perfilError } = await supabase
-    .from("profiles")
-    .select("rol, activo")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (
-    perfilError ||
-    !perfil ||
-    !perfil.activo ||
-    perfil.rol !== "administrador"
-  ) {
-    return {
-      autorizado: false,
-      status: 403,
-      error: "No tienes permisos para administrar funcionarios.",
-    };
-  }
-
-  return {
-    autorizado: true,
-    status: 200,
-    error: "",
-  };
-}
-
 // Actualizar los datos de un funcionario.
 export async function PUT(
   request: Request,
@@ -69,7 +28,11 @@ export async function PUT(
   try {
     const supabase = await createClient();
 
-    const autorizacion = await verificarAdministrador(supabase);
+    const autorizacion = await verificarPermiso(
+      supabase,
+      SOLO_ADMIN,
+      "No tienes permisos para administrar funcionarios."
+    );
 
     if (!autorizacion.autorizado) {
       return NextResponse.json(
@@ -159,7 +122,11 @@ export async function PATCH(
   try {
     const supabase = await createClient();
 
-    const autorizacion = await verificarAdministrador(supabase);
+    const autorizacion = await verificarPermiso(
+      supabase,
+      SOLO_ADMIN,
+      "No tienes permisos para administrar funcionarios."
+    );
 
     if (!autorizacion.autorizado) {
       return NextResponse.json(

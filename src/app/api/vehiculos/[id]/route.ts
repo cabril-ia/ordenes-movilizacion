@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
+import { SOLO_ADMIN, exigirPermiso } from "@/lib/permisos";
 
 const textoOpcional = (max: number) =>
   z.string().trim().max(max).nullish().transform((value) => value || null);
@@ -39,60 +39,15 @@ const estadoSchema = z.object({
   activo: z.boolean(),
 }).strict();
 
-async function verificarAdministrador() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return {
-      autorizado: false as const,
-      supabase,
-      respuesta: NextResponse.json(
-        { error: "No has iniciado sesión." },
-        { status: 401 }
-      ),
-    };
-  }
-
-  const { data: perfil, error: perfilError } = await supabase
-    .from("profiles")
-    .select("rol, activo")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (
-    perfilError ||
-    !perfil ||
-    !perfil.activo ||
-    perfil.rol !== "administrador"
-  ) {
-    return {
-      autorizado: false as const,
-      supabase,
-      respuesta: NextResponse.json(
-        { error: "No tienes permisos para realizar esta operación." },
-        { status: 403 }
-      ),
-    };
-  }
-
-  return {
-    autorizado: true as const,
-    supabase,
-    respuesta: null,
-  };
-}
-
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { autorizado, supabase, respuesta } =
-    await verificarAdministrador();
+    await exigirPermiso(
+      SOLO_ADMIN,
+      "No tienes permisos para realizar esta operación."
+    );
 
   if (!autorizado) {
     return respuesta;

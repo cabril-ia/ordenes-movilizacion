@@ -2,6 +2,8 @@ import { NextResponse, connection } from "next/server";
 import { z } from "zod";
 import ExcelJS from "exceljs";
 import { createClient } from "@/lib/supabase/server";
+import { traerTodo } from "@/lib/supabase/traer-todo";
+import { SOLO_ADMIN, verificarPermiso } from "@/lib/permisos";
 
 // =====================================================
 // VALIDACIÓN DE FECHAS
@@ -31,39 +33,17 @@ export async function GET(request: Request) {
   try {
     const supabase = await createClient();
 
-    // Verificar sesión
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const permiso = await verificarPermiso(
+      supabase,
+      SOLO_ADMIN,
+      "Solo el administrador puede consultar reportes."
+    );
 
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: "No has iniciado sesión." },
-        { status: 401 }
-      );
+    if (!permiso.autorizado) {
+      return permiso.respuesta;
     }
 
-    // Verificar perfil y rol
-    const { data: perfil, error: perfilError } = await supabase
-      .from("profiles")
-      .select("id, nombre, rol, activo")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (perfilError || !perfil || !perfil.activo) {
-      return NextResponse.json(
-        { error: "Usuario inactivo o perfil no disponible." },
-        { status: 403 }
-      );
-    }
-
-    if (perfil.rol !== "administrador") {
-      return NextResponse.json(
-        { error: "Solo el administrador puede consultar reportes." },
-        { status: 403 }
-      );
-    }
+    const { perfil } = permiso;
 
     // Obtener fechas
     const { searchParams } = new URL(request.url);
@@ -87,43 +67,47 @@ export async function GET(request: Request) {
 
     // Consultar todas las órdenes del período.
     // No se aplica ningún filtro por estado.
-    const { data, error: consultaError } = await supabase
-      .from("ordenes_movilizacion")
-      .select(`
-        id,
-        numero_orden,
-        fecha,
-        tarjeta,
-        unidad_administrativa,
-        funcionario_id,
-        nombre_funcionario,
-        cargo_funcionario,
-        cedula_conductor,
-        nombre_conductor,
-        puesto_conductor,
-        placa_vehiculo,
-        registro_vehiculo,
-        hora_salida,
-        hora_llegada,
-        kilometraje_salida,
-        kilometraje_llegada,
-        destino,
-        nombre_ruta,
-        kilometros_ruta,
-        observaciones,
-        estado,
-        creado_por,
-        aprobado_por,
-        aprobado_at,
-        motivo_rechazo,
-        motivo_anulacion,
-        created_at,
-        updated_at
-      `)
-      .gte("fecha", fechaDesde)
-      .lte("fecha", fechaHasta)
-      .order("fecha", { ascending: true })
-      .order("numero_orden", { ascending: true });
+    const { data, error: consultaError } = await traerTodo((desde, hasta) =>
+        supabase
+          .from("ordenes_movilizacion")
+          .select(`
+            id,
+            numero_orden,
+            fecha,
+            tarjeta,
+            unidad_administrativa,
+            funcionario_id,
+            nombre_funcionario,
+            cargo_funcionario,
+            cedula_conductor,
+            nombre_conductor,
+            puesto_conductor,
+            placa_vehiculo,
+            registro_vehiculo,
+            hora_salida,
+            hora_llegada,
+            kilometraje_salida,
+            kilometraje_llegada,
+            destino,
+            nombre_ruta,
+            kilometros_ruta,
+            observaciones,
+            estado,
+            creado_por,
+            aprobado_por,
+            aprobado_at,
+            motivo_rechazo,
+            motivo_anulacion,
+            created_at,
+            updated_at
+          `)
+          .gte("fecha", fechaDesde)
+          .lte("fecha", fechaHasta)
+          .order("fecha", { ascending: true })
+          .order("numero_orden", { ascending: true })
+          .order("id")
+          .range(desde, hasta)
+      );
 
     if (consultaError) {
       console.error("Error al consultar reporte:", consultaError);

@@ -10,7 +10,7 @@ import {
   Save,
   ShoppingCart,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { obtenerSesion } from "@/lib/sesion-cliente";
 import Breadcrumbs from "@/components/Breadcrumbs";
 
 type CompraCombustible = {
@@ -38,55 +38,38 @@ function ContenidoEditarCompra() {
         setCargando(true);
         setError("");
 
-        const supabase = createClient();
+        const sesion = await obtenerSesion();
 
-        const {
-          data: { user },
-          error: errorAuth,
-        } = await supabase.auth.getUser();
-
-        if (errorAuth || !user) {
+        if (!sesion) {
           router.replace("/login");
           return;
         }
 
-        const { data: perfil, error: errorPerfil } = await supabase
-          .from("profiles")
-          .select("rol, activo")
-          .eq("id", user.id)
-          .single();
-
-        if (
-          errorPerfil ||
-          !perfil ||
-          !perfil.activo ||
-          perfil.rol !== "administrador"
-        ) {
+        if (sesion.rol !== "administrador") {
           router.replace("/dashboard");
           return;
         }
 
-        const respuesta = await fetch("/api/compras-combustible", {
-          cache: "no-store",
-        });
+        // Solo esta compra (antes se descargaban todas para buscarla).
+        const respuesta = await fetch(
+          `/api/compras-combustible/${encodeURIComponent(compraId)}`,
+          { cache: "no-store" }
+        );
 
         const datos = await respuesta.json();
 
         if (!respuesta.ok) {
           throw new Error(
-            datos.error || "No se pudieron cargar las compras."
+            datos.error || "No se pudo cargar la compra."
           );
         }
 
-        const compras: CompraCombustible[] = Array.isArray(datos.compras)
-          ? datos.compras
-          : [];
+        const compraEncontrada:
+          | (CompraCombustible & { activo: boolean })
+          | undefined = datos.compra;
 
-        const compraEncontrada = compras.find(
-          (item) => item.id === compraId
-        );
-
-        if (!compraEncontrada) {
+        // Igual que antes: las compras dadas de baja no se editan.
+        if (!compraEncontrada || !compraEncontrada.activo) {
           throw new Error("No se encontró la compra de combustible.");
         }
 

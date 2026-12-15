@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { createClient } from "@/lib/supabase/server";
+import { SOLO_ADMIN, verificarPermiso } from "@/lib/permisos";
 
 const usuarioSchema = z.object({
   nombre: z.string().trim().min(2).max(100),
@@ -46,36 +47,14 @@ export async function PATCH(
 
     const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const permiso = await verificarPermiso(
+      supabase,
+      SOLO_ADMIN,
+      "No tienes permisos para administrar usuarios."
+    );
 
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: "Debes iniciar sesión." },
-        { status: 401 }
-      );
-    }
-
-    // Verificar que el usuario que realiza la operación
-    // sea un administrador activo.
-    const { data: perfil, error: perfilError } = await supabase
-      .from("profiles")
-      .select("rol, activo")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (
-      perfilError ||
-      !perfil ||
-      !perfil.activo ||
-      perfil.rol !== "administrador"
-    ) {
-      return NextResponse.json(
-        { error: "No tienes permisos para administrar usuarios." },
-        { status: 403 }
-      );
+    if (!permiso.autorizado) {
+      return permiso.respuesta;
     }
 
     // La función SQL realiza las validaciones y la actualización

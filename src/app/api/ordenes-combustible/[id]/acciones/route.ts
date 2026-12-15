@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { createClient } from "@/lib/supabase/server";
+import { SOLO_ADMIN, verificarPermiso } from "@/lib/permisos";
 
 // =====================================================
 // VALIDACIÓN
@@ -60,36 +61,14 @@ export async function POST(
   try {
     const supabase = await createClient();
 
-    // Verificar sesión
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const permiso = await verificarPermiso(
+      supabase,
+      SOLO_ADMIN,
+      "Solo un administrador puede gestionar las órdenes de combustible."
+    );
 
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: "No autorizado. Inicia sesión nuevamente." },
-        { status: 401 }
-      );
-    }
-
-    // Verificar perfil y rol
-    const { data: perfil, error: perfilError } = await supabase
-      .from("profiles")
-      .select("rol, activo")
-      .eq("id", user.id)
-      .single();
-
-    if (
-      perfilError ||
-      !perfil ||
-      !perfil.activo ||
-      perfil.rol !== "administrador"
-    ) {
-      return NextResponse.json(
-        { error: "Solo un administrador puede gestionar las órdenes de combustible." },
-        { status: 403 }
-      );
+    if (!permiso.autorizado) {
+      return permiso.respuesta;
     }
 
     // Validar ID

@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { createClient } from "@/lib/supabase/server";
+import {
+  ESTADOS_ORDEN,
+  leerParametrosPaginacion,
+  type ResumenEstados,
+} from "@/lib/paginacion";
+import { TODOS_LOS_ROLES, exigirPermiso } from "@/lib/permisos";
 
 // =====================================================
 // ESQUEMA DE VALIDACIÓN
@@ -48,72 +54,50 @@ const crearOrdenSchema = z
   })
   .strict();
 
-// =====================================================
-// VERIFICAR USUARIO ACTIVO Y ROL
-// =====================================================
-
-async function verificarUsuario(
-  rolesPermitidos: string[],
-  mensajePermiso: string
-) {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return {
-      supabase,
-      error: NextResponse.json(
-        { error: "No has iniciado sesión." },
-        { status: 401 }
-      ),
-    };
-  }
-
-  const { data: perfil, error: perfilError } = await supabase
-    .from("profiles")
-    .select("id, rol, activo")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (perfilError || !perfil || !perfil.activo) {
-    return {
-      supabase,
-      error: NextResponse.json(
-        { error: "Usuario inactivo o perfil no disponible." },
-        { status: 403 }
-      ),
-    };
-  }
-
-  if (!rolesPermitidos.includes(perfil.rol)) {
-    return {
-      supabase,
-      error: NextResponse.json(
-        { error: mensajePermiso },
-        { status: 403 }
-      ),
-    };
-  }
-
-  return {
-    supabase,
-    error: null,
-  };
-}
+const COLUMNAS_LISTADO = `
+  id,
+  numero_orden,
+  fecha,
+  tarjeta,
+  unidad_administrativa,
+  funcionario_id,
+  nombre_funcionario,
+  cargo_funcionario,
+  conductor_id,
+  vehiculo_id,
+  cedula_conductor,
+  nombre_conductor,
+  puesto_conductor,
+  placa_vehiculo,
+  registro_vehiculo,
+  hora_salida,
+  hora_llegada,
+  kilometraje_salida,
+  kilometraje_llegada,
+  destino,
+  ruta_id,
+  nombre_ruta,
+  kilometros_ruta,
+  observaciones,
+  estado,
+  creado_por,
+  aprobado_por,
+  aprobado_at,
+  motivo_rechazo,
+  motivo_anulacion,
+  created_at,
+  updated_at
+`;
 
 // =====================================================
 // GET: CONSULTAR ÓRDENES
 // ADMINISTRADOR Y OPERADOR
 // =====================================================
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const { supabase, error } = await verificarUsuario(
-      ["administrador", "operador"],
+    const { supabase, respuesta: error } = await exigirPermiso(
+      TODOS_LOS_ROLES,
       "No tienes permisos para consultar órdenes."
     );
 
@@ -121,62 +105,11 @@ export async function GET() {
       return error;
     }
 
-    const { data, error: consultaError } = await supabase
-      .from("ordenes_movilizacion")
-      .select(`
-        id,
-        numero_orden,
-        fecha,
-        tarjeta,
-        unidad_administrativa,
-        funcionario_id,
-        nombre_funcionario,
-        cargo_funcionario,
-        conductor_id,
-        vehiculo_id,
-        cedula_conductor,
-        nombre_conductor,
-        puesto_conductor,
-        placa_vehiculo,
-        registro_vehiculo,
-        hora_salida,
-        hora_llegada,
-        kilometraje_salida,
-        kilometraje_llegada,
-        destino,
-        ruta_id,
-        nombre_ruta,
-        kilometros_ruta,
-        observaciones,
-        estado,
-        creado_por,
-        aprobado_por,
-        aprobado_at,
-        motivo_rechazo,
-        motivo_anulacion,
-        created_at,
-        updated_at
-      `)
-      .order("created_at", { ascending: false });
+    // Siempre paginado (?pagina=1&por_pagina=50 por defecto) para no
+    // descargar todas las órdenes de una vez.
+    const { searchParams } = new URL(request.url);
 
-    if (consultaError) {
-      console.error("Error al consultar órdenes:", consultaError);
-
-      return NextResponse.json(
-        { error: "No se pudieron consultar las órdenes." },
-        { status: 500 }
-      );
-    }
-
-    return NextResponse.json(
-      { data: data ?? [] },
-      {
-        status: 200,
-        headers: {
-          "Cache-Control": "no-store",
-        },
-      }
-    );
+    return await listarPagina(supabase, searchParams);
   } catch (error) {
     console.error("Error inesperado al consultar órdenes:", error);
 
@@ -188,14 +121,120 @@ export async function GET() {
 }
 
 // =====================================================
+// TOTALES POR ESTADO
+// Solo cuenta (head: true): no descarga ninguna fila, así que tarda lo
+// mismo con 100 que con 100.000 órdenes. Respeta RLS como antes.
+// =====================================================
+
+async function contarPorEstado(
+  supabase: Awaited<ReturnType<typeof createClient>>
+): Promise<{ resumen: ResumenEstados | null; error: unknown }> {
+  const contar = (estado?: string) => {
+    let consulta = supabase
+      .from("ordenes_movilizacion")
+      .select("id", { count: "exact", head: true });
+
+    if (estado) consulta = consulta.eq("estado", estado);
+
+    return consulta;
+  };
+
+  const [total, ...porEstado] = await Promise.all([
+    contar(),
+    ...ESTADOS_ORDEN.map((estado) => contar(estado)),
+  ]);
+
+  const fallo = [total, ...porEstado].find((resultado) => resultado.error);
+
+  if (fallo) return { resumen: null, error: fallo.error };
+
+  const resumen = { total: total.count ?? 0 } as ResumenEstados;
+
+  ESTADOS_ORDEN.forEach((estado, indice) => {
+    resumen[estado] = porEstado[indice].count ?? 0;
+  });
+
+  return { resumen, error: null };
+}
+
+// =====================================================
+// GET PAGINADO: ?pagina=1&por_pagina=50&estado=pendiente&q=texto
+// =====================================================
+
+async function listarPagina(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  searchParams: URLSearchParams
+) {
+  const { pagina, porPagina, estado, busqueda } =
+    leerParametrosPaginacion(searchParams);
+  const desde = (pagina - 1) * porPagina;
+
+  let consulta = supabase
+    .from("ordenes_movilizacion")
+    .select(COLUMNAS_LISTADO, { count: "exact" });
+
+  if (estado !== "todas") {
+    consulta = consulta.eq("estado", estado);
+  }
+
+  if (busqueda) {
+    const patron = `*${busqueda}*`;
+    const condiciones = [
+      `nombre_conductor.ilike.${patron}`,
+      `cedula_conductor.ilike.${patron}`,
+      `placa_vehiculo.ilike.${patron}`,
+      `destino.ilike.${patron}`,
+    ];
+
+    if (/^\d{1,9}$/.test(busqueda)) {
+      condiciones.push(`numero_orden.eq.${busqueda}`);
+    }
+
+    consulta = consulta.or(condiciones.join(","));
+  }
+
+  const [paginaResultado, estados] = await Promise.all([
+    consulta
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(desde, desde + porPagina - 1),
+    // Totales por estado (sin filtros) para las tarjetas y los botones.
+    contarPorEstado(supabase),
+  ]);
+
+  if (paginaResultado.error || estados.error) {
+    console.error(
+      "Error al consultar órdenes paginadas:",
+      paginaResultado.error ?? estados.error
+    );
+
+    return NextResponse.json(
+      { error: "No se pudieron consultar las órdenes." },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json(
+    {
+      data: paginaResultado.data ?? [],
+      total: paginaResultado.count ?? 0,
+      pagina,
+      por_pagina: porPagina,
+      resumen: estados.resumen,
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}
+
+// =====================================================
 // POST: CREAR ORDEN
 // ADMINISTRADOR Y OPERADOR
 // =====================================================
 
 export async function POST(request: Request) {
   try {
-    const { supabase, error } = await verificarUsuario(
-      ["administrador", "operador"],
+    const { supabase, respuesta: error } = await exigirPermiso(
+      TODOS_LOS_ROLES,
       "No tienes permisos para crear órdenes."
     );
 

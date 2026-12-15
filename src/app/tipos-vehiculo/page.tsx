@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { obtenerSesion } from "@/lib/sesion-cliente";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { useConfirmar } from "@/components/ConfirmDialog";
 import {
@@ -69,31 +69,14 @@ export default function TiposVehiculoPage() {
 
   useEffect(() => {
     async function verificarAcceso() {
-      const supabase = createClient();
+      const sesion = await obtenerSesion();
 
-      const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser();
-
-      if (authError || !user) {
+      if (!sesion) {
         router.replace("/login");
         return;
       }
 
-      const { data: perfil, error: perfilError } = await supabase
-        .from("profiles")
-        .select("rol, activo")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (perfilError || !perfil || !perfil.activo) {
-        await supabase.auth.signOut();
-        router.replace("/login");
-        return;
-      }
-
-      if (perfil.rol !== "administrador") {
+      if (sesion.rol !== "administrador") {
         router.replace("/");
         return;
       }

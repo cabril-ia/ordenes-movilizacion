@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
-import { createClient } from "@/lib/supabase/client";
+import { obtenerSesion } from "@/lib/sesion-cliente";
 import {
   ClipboardList,
   Save,
@@ -67,6 +67,15 @@ function generarTarjeta(nombre: string, fecha: string): string {
   );
 }
 
+// Fecha de hoy en hora local (AAAA-MM-DD). Se usa como valor inicial del
+// formulario, que solo se muestra en el navegador tras verificar el acceso.
+function fechaDeHoy() {
+  const hoy = new Date();
+  return new Date(hoy.getTime() - hoy.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 10);
+}
+
 export default function NuevaOrdenPage() {
   const router = useRouter();
   const [verificandoAcceso, setVerificandoAcceso] = useState(true);
@@ -79,7 +88,7 @@ export default function NuevaOrdenPage() {
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
 
-  const [fecha, setFecha] = useState("");
+  const [fecha, setFecha] = useState(fechaDeHoy);
   const [unidadAdministrativa, setUnidadAdministrativa] =
     useState(UNIDAD_PREDETERMINADA);
   const [conductorId, setConductorId] = useState("");
@@ -100,33 +109,16 @@ export default function NuevaOrdenPage() {
 
   useEffect(() => {
     async function verificarAcceso() {
-      const supabase = createClient();
+      const sesion = await obtenerSesion();
 
-      const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser();
-
-      if (authError || !user) {
-        router.replace("/login");
-        return;
-      }
-
-      const { data: profile, error: profileError } = await supabase
-        .from("profiles")
-        .select("rol, activo")
-        .eq("id", user.id)
-        .maybeSingle();
-
-      if (profileError || !profile || !profile.activo) {
-        await supabase.auth.signOut();
+      if (!sesion) {
         router.replace("/login");
         return;
       }
 
       if (
-        profile.rol !== "administrador" &&
-        profile.rol !== "operador"
+        sesion.rol !== "administrador" &&
+        sesion.rol !== "operador"
       ) {
         router.replace("/");
         return;
@@ -159,15 +151,6 @@ export default function NuevaOrdenPage() {
     if (verificandoAcceso) {
       return;
     }
-
-    const hoy = new Date();
-    const fechaLocal = new Date(
-      hoy.getTime() - hoy.getTimezoneOffset() * 60000
-    )
-      .toISOString()
-      .slice(0, 10);
-
-    setFecha(fechaLocal);
 
     async function cargarCatalogos() {
       try {
