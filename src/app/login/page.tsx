@@ -3,7 +3,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 
 export default function LoginPage() {
@@ -13,23 +12,31 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [bloqueado, setBloqueado] = useState(false);
 
   async function handleLogin(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
+    setBloqueado(false);
     setLoading(true);
 
     try {
-      const supabase = createClient();
+      // El servidor controla el límite de 3 intentos y deja la sesión
+      // en las cookies si el inicio de sesión es correcto.
+      const respuesta = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), password }),
+      });
 
-      const { error: loginError } =
-        await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
+      const resultado = await respuesta.json().catch(() => ({}));
 
-      if (loginError) {
-        setError("Correo electrónico o contraseña incorrectos.");
+      if (!respuesta.ok) {
+        setBloqueado(Boolean(resultado.bloqueado));
+        setError(
+          resultado.error ?? "Correo electrónico o contraseña incorrectos."
+        );
+        setPassword("");
         return;
       }
 
@@ -125,7 +132,11 @@ export default function LoginPage() {
             {error && (
               <div
                 role="alert"
-                className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                className={
+                  bloqueado
+                    ? "rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+                    : "rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                }
               >
                 {error}
               </div>

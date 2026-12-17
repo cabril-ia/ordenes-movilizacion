@@ -47,6 +47,11 @@ export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
   if (claimsError || !userClaims?.sub) {
+    // La ruta de inicio de sesión se usa justamente sin sesión.
+    if (pathname === "/api/auth/login") {
+      return supabaseResponse;
+    }
+
     if (pathname !== "/login") {
       return NextResponse.redirect(new URL("/login", request.url));
     }
