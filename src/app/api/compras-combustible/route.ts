@@ -8,6 +8,19 @@ import { SOLO_ADMIN, TODOS_LOS_ROLES, verificarPermiso } from "@/lib/permisos";
 // ESQUEMA DE VALIDACIÓN
 // =====================================================
 
+const galonesOpcionalesSchema = z.preprocess(
+  (val) => (val === "" || val === undefined || val === null ? null : val),
+  z.coerce
+    .number()
+    .positive("La cantidad de galones debe ser mayor que cero.")
+    .max(99999999.99, "La cantidad de galones supera el límite permitido.")
+    .refine(
+      (valor) => Math.abs(valor * 100 - Math.round(valor * 100)) < 0.000001,
+      "La cantidad de galones admite máximo dos decimales."
+    )
+    .nullable()
+);
+
 const ticketSchema = z.object({
   numero_ticket: z
     .string()
@@ -20,14 +33,7 @@ const ticketSchema = z.object({
     )
     .transform((valor) => valor.toUpperCase()),
 
-  cantidad_galones: z.coerce
-    .number()
-    .positive("La cantidad de galones debe ser mayor que cero.")
-    .max(99999999.99, "La cantidad de galones supera el límite permitido.")
-    .refine(
-      (valor) => Math.abs(valor * 100 - Math.round(valor * 100)) < 0.000001,
-      "La cantidad de galones admite máximo dos decimales."
-    ),
+  cantidad_galones: galonesOpcionalesSchema.optional().default(null),
 });
 
 const compraSchema = z.object({
@@ -208,12 +214,17 @@ export async function POST(request: Request) {
       );
     }
 
+    const ticketsNormalizados = tickets.map((ticket) => ({
+      numero_ticket: ticket.numero_ticket.toUpperCase(),
+      cantidad_galones: ticket.cantidad_galones ?? null,
+    }));
+
     // Ejecutar la función SQL transaccional.
     const { data, error } = await supabase.rpc(
       "crear_compra_combustible_con_tickets",
       {
         p_numero_compra: numero_compra.toUpperCase(),
-        p_tickets: tickets,
+        p_tickets: ticketsNormalizados,
       }
     );
 

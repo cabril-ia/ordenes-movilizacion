@@ -9,12 +9,12 @@ import {
 // =====================================================
 // IMPORTAR COMPRAS Y TICKETS DESDE EXCEL (lista de compras)
 // =====================================================
-// Columnas: numero_compra, numero_ticket, galones.
+// Columnas requeridas: numero_compra, numero_ticket. galones es opcional.
 
 export interface FilaExcelTicket {
   numero_compra: string;
   numero_ticket: string;
-  galones: string;
+  galones: string | null;
 }
 
 export interface ResultadoFilaImportacion {
@@ -32,7 +32,7 @@ export interface RespuestaImportacionExcel {
   errores: ResultadoFilaImportacion[];
 }
 
-const COLUMNAS_REQUERIDAS = ['numero_compra', 'numero_ticket', 'galones'] as const;
+const COLUMNAS_REQUERIDAS = ['numero_compra', 'numero_ticket'] as const;
 
 export async function importarExcelTickets(
   file: File
@@ -40,7 +40,7 @@ export async function importarExcelTickets(
   const filas = await leerFilasExcel(
     file,
     COLUMNAS_REQUERIDAS,
-    'El archivo debe tener las 3 columnas: número de compra, número de ticket y galones.'
+    'El archivo debe tener las columnas numero_compra y numero_ticket (galones es opcional).'
   );
 
   const vistos = new Map<string, number>();
@@ -75,10 +75,14 @@ export async function importarExcelTickets(
       continue;
     }
 
-    const galones = parsearGalones(datos['galones']);
-    if (galones === null) {
-      error('Galones inválidos (número mayor a 0, máximo dos decimales).');
-      continue;
+    let galonesNormalizados: string | null = null;
+    if (galonesTexto !== '') {
+      const galones = parsearGalones(datos['galones']);
+      if (galones === null) {
+        error('Galones inválidos (número mayor a 0, máximo dos decimales) o déjalo vacío.');
+        continue;
+      }
+      galonesNormalizados = String(galones);
     }
 
     const filaPrevia = vistos.get(ticket);
@@ -89,7 +93,11 @@ export async function importarExcelTickets(
 
     vistos.set(ticket, filaExcel);
     filasDePayload.push(filaExcel);
-    payload.push({ numero_compra: compra, numero_ticket: ticket, galones: String(galones) });
+    payload.push({
+      numero_compra: compra,
+      numero_ticket: ticket,
+      galones: galonesNormalizados,
+    });
   }
 
   if (payload.length === 0 && erroresLocales.length === 0) {

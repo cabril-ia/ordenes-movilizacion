@@ -84,18 +84,21 @@ export default function NuevaCompraCombustiblePage() {
           );
         }
 
-        const galones = Number(ticket.cantidad_galones);
+        const galonesTexto = ticket.cantidad_galones.trim();
 
-        if (
-          !ticket.cantidad_galones.trim() ||
-          !Number.isFinite(galones) ||
-          galones <= 0 ||
-          galones > 99999999.99 ||
-          !/^\d+(\.\d{1,2})?$/.test(ticket.cantidad_galones.trim())
-        ) {
-          throw new Error(
-            "Todos los tickets deben tener una cantidad válida de galones, con máximo dos decimales."
-          );
+        if (galonesTexto !== "") {
+          const galones = Number(galonesTexto);
+
+          if (
+            !Number.isFinite(galones) ||
+            galones <= 0 ||
+            galones > 99999999.99 ||
+            !/^\d+(\.\d{1,2})?$/.test(galonesTexto)
+          ) {
+            throw new Error(
+              "Si ingresas galones en un ticket, debe ser un número mayor a 0 con máximo dos decimales."
+            );
+          }
         }
       }
 
@@ -116,10 +119,14 @@ export default function NuevaCompraCombustiblePage() {
         },
         body: JSON.stringify({
           numero_compra: numero,
-          tickets: tickets.map((ticket) => ({
-            numero_ticket: ticket.numero_ticket.trim().toUpperCase(),
-            cantidad_galones: Number(ticket.cantidad_galones),
-          })),
+          tickets: tickets.map((ticket) => {
+            const galonesTexto = ticket.cantidad_galones.trim();
+            return {
+              numero_ticket: ticket.numero_ticket.trim().toUpperCase(),
+              cantidad_galones:
+                galonesTexto === "" ? null : Number(galonesTexto),
+            };
+          }),
         }),
       });
 
@@ -198,7 +205,7 @@ export default function NuevaCompraCombustiblePage() {
                 type="text"
                 value={numeroCompra}
                 onChange={(e) => setNumeroCompra(e.target.value)}
-                placeholder="Ej. COMPRA-001"
+                placeholder="Ej. ORDEN-01"
                 maxLength={50}
                 required
                 autoFocus
@@ -224,7 +231,7 @@ export default function NuevaCompraCombustiblePage() {
                     Tickets de combustible
                   </h2>
                   <p className="mt-1 text-sm text-slate-500">
-                    Puedes agregar uno o varios tickets.
+                    Puedes agregar uno o varios tickets. Los galones son opcionales.
                   </p>
                 </div>
               </div>
@@ -275,7 +282,7 @@ export default function NuevaCompraCombustiblePage() {
                       Número de ticket
                     </p>
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Cantidad de galones
+                      Cantidad de galones (opcional)
                     </p>
                     <span />
                   </div>
@@ -316,7 +323,7 @@ export default function NuevaCompraCombustiblePage() {
                           htmlFor={`galones-${ticket.id}`}
                           className="mb-2 block text-sm font-semibold text-slate-700"
                         >
-                          Cantidad de galones
+                          Cantidad de galones (opcional)
                         </label>
 
                         <input
@@ -334,8 +341,7 @@ export default function NuevaCompraCombustiblePage() {
                               e.target.value
                             )
                           }
-                          placeholder="Ej. 15.50"
-                          required
+                          placeholder="Opcional, ej. 15.50"
                           className="campo w-full"
                         />
                       </div>

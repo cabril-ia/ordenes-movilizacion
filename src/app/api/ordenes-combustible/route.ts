@@ -36,6 +36,12 @@ const crearOrdenCombustibleSchema = z.object({
     .finite()
     .min(0, "El kilometraje no puede ser negativo."),
 
+  cantidad_galones: z.coerce
+    .number()
+    .finite()
+    .positive("La cantidad de galones debe ser mayor que cero.")
+    .max(99999999.99, "La cantidad de galones supera el límite permitido."),
+
   galones_tanque: z.coerce
     .number()
     .finite()
@@ -84,7 +90,7 @@ type Relacion<T> = T | T[] | null;
 type FilaListado = {
   [columna: string]: unknown;
   compra: Relacion<{ numero_compra: string }>;
-  ticket: Relacion<{ numero_ticket: string; cantidad_galones: number }>;
+  ticket: Relacion<{ numero_ticket: string; cantidad_galones: number | null }>;
 };
 
 function primero<T>(valor: Relacion<T>): T | null {
@@ -95,7 +101,7 @@ function primero<T>(valor: Relacion<T>): T | null {
 function aplanarOrden<
   T extends {
     compra: Relacion<{ numero_compra: string }>;
-    ticket: Relacion<{ numero_ticket: string; cantidad_galones: number }>;
+    ticket: Relacion<{ numero_ticket: string; cantidad_galones: number | null }>;
   },
 >(orden: T) {
   const compra = primero(orden.compra);
@@ -226,17 +232,17 @@ async function listarPagina(
       .range(desde, desde + porPagina - 1)
       .overrideTypes<FilaListado[], { merge: false }>(),
     // Galones de todo el resultado filtrado (no solo de esta página).
-    traerTodo<{ ticket: Relacion<{ cantidad_galones: number }> }>((inicio, fin) =>
+    traerTodo<{ ticket: Relacion<{ cantidad_galones: number | null }> }>((inicio, fin) =>
       consultaFiltrada("ticket:tickets_combustible ( cantidad_galones )")
         .order("id")
         .range(inicio, fin)
-        .overrideTypes<{ ticket: Relacion<{ cantidad_galones: number }> }[], { merge: false }>()
+        .overrideTypes<{ ticket: Relacion<{ cantidad_galones: number | null }> }[], { merge: false }>()
     ),
     // Totales generales (sin filtros) para las tarjetas y los botones.
     traerTodo<{
       estado: string;
       vehiculo_id: string | null;
-      ticket: Relacion<{ cantidad_galones: number }>;
+      ticket: Relacion<{ cantidad_galones: number | null }>;
     }>((inicio, fin) =>
       supabase
         .from("ordenes_combustible")
@@ -257,7 +263,7 @@ async function listarPagina(
     );
   }
 
-  const galones = (filas: { ticket: Relacion<{ cantidad_galones: number }> }[]) =>
+  const galones = (filas: { ticket: Relacion<{ cantidad_galones: number | null }> }[]) =>
     Math.round(
       filas.reduce(
         (total, fila) => total + Number(primero(fila.ticket)?.cantidad_galones ?? 0),
@@ -458,7 +464,7 @@ export async function POST(request: Request) {
       : vehiculo.tipos_vehiculo;
 
     // -------------------------------------------------
-    // Insertar orden
+    // Insertar orden (sin cantidad_galones en ordenes_combustible)
     // -------------------------------------------------
 
     const { data: orden, error: insertError } = await supabase
@@ -490,13 +496,23 @@ export async function POST(request: Request) {
       .select("id, numero_solicitud")
       .single();
 
-    if (insertError) {
+    if (insertError || !orden) {
       console.error("Error al crear orden de combustible:", insertError);
 
       return NextResponse.json(
         { error: "No se pudo crear la orden de combustible." },
         { status: 500 }
       );
+    }
+
+    // Guardar la cantidad de galones ingresada en el ticket asociado.
+    const { error: errorTicketGalones } = await supabase
+      .from("tickets_combustible")
+      .update({ cantidad_galones: datos.cantidad_galones })
+      .eq("id", ticket.id);
+
+    if (errorTicketGalones) {
+      console.error("Error actualizando galones del ticket:", errorTicketGalones);
     }
 
     return NextResponse.json(

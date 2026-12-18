@@ -53,7 +53,7 @@ type CompraCombustible = {
 type TicketCombustible = {
   id: string;
   numero_ticket: string;
-  cantidad_galones: number;
+  cantidad_galones: number | null;
   activo: boolean;
   estado_ticket: "disponible" | "reservado" | "utilizado";
   orden_id?: string | null;
@@ -100,7 +100,7 @@ type OrdenCombustible = {
   conductor_tanqueo_id: string;
   vehiculo_id: string;
   kilometraje: number | string;
-  cantidad_galones: number | string;
+  cantidad_galones: number | string | null;
   galones_tanque: number | string;
   fecha: string;
   estado: string;
@@ -151,6 +151,7 @@ function EditarOrdenCombustibleContenido() {
   const [vehiculoId, setVehiculoId] = useState("");
 
   const [kilometraje, setKilometraje] = useState("");
+  const [cantidadGalones, setCantidadGalones] = useState("");
   const [galonesTanque, setGalonesTanque] = useState("0");
 
   const conductorTanqueoSeleccionado = conductores.find(
@@ -343,6 +344,13 @@ function EditarOrdenCombustibleContenido() {
         setConductorTanqueoId(orden.conductor_tanqueo_id);
         setVehiculoId(orden.vehiculo_id);
         setKilometraje(String(orden.kilometraje ?? ""));
+        setCantidadGalones(
+          orden.cantidad_galones !== null &&
+            orden.cantidad_galones !== undefined &&
+            Number(orden.cantidad_galones) > 0
+            ? String(orden.cantidad_galones)
+            : ""
+        );
         setGalonesTanque(String(orden.galones_tanque ?? "0"));
 
         if (!respuestaConductores.ok) {
@@ -393,6 +401,7 @@ function EditarOrdenCombustibleContenido() {
       !conductorResponsableId ||
       !conductorTanqueoId ||
       !vehiculoId ||
+      cantidadGalones === "" ||
       galonesTanque === ""
     ) {
       setError("Completa todos los campos obligatorios.");
@@ -415,6 +424,17 @@ function EditarOrdenCombustibleContenido() {
       Number(kilometraje) < 0
     ) {
       setError("Ingresa un kilometraje válido.");
+      return;
+    }
+
+    const cantidadNumero = Number(cantidadGalones);
+
+    if (
+      !Number.isFinite(cantidadNumero) ||
+      cantidadNumero <= 0 ||
+      cantidadNumero > 99999999.99
+    ) {
+      setError("Ingresa una cantidad de galones válida mayor que cero.");
       return;
     }
 
@@ -442,6 +462,7 @@ function EditarOrdenCombustibleContenido() {
           conductor_tanqueo_id: conductorTanqueoId,
           vehiculo_id: vehiculoId,
           kilometraje: Number(kilometraje),
+          cantidad_galones: cantidadNumero,
           galones_tanque: tanqueNumero,
           fecha,
         }),
@@ -456,6 +477,7 @@ function EditarOrdenCombustibleContenido() {
       }
 
       setGuardadoCorrecto(true);
+      void manejarCambioCompra(compraCombustibleId, ticketCombustibleId);
     } catch (err) {
       setError(
         err instanceof Error
@@ -707,17 +729,22 @@ function EditarOrdenCombustibleContenido() {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-slate-700">
-                    Cantidad de galones
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Cantidad de galones *
                   </label>
-
                   <input
                     type="number"
-                    value={
-                      ticketSeleccionado ? ticketSeleccionado.cantidad_galones : ""
-                    }
-                    readOnly
-                    className="w-full rounded-lg border border-slate-300 bg-slate-100 px-3 py-2.5 text-sm text-slate-600 outline-none"
+                    min="0.01"
+                    max="99999999.99"
+                    step="0.01"
+                    value={cantidadGalones}
+                    onChange={(e) => {
+                      setCantidadGalones(e.target.value);
+                      setError("");
+                    }}
+                    required
+                    placeholder="Ej. 15.50"
+                    className="campo w-full"
                   />
                 </div>
 
@@ -807,8 +834,7 @@ function EditarOrdenCombustibleContenido() {
 
                     {tickets.map((ticket) => (
                       <option key={ticket.id} value={ticket.id}>
-                        Ticket {ticket.numero_ticket} —{" "}
-                        {Number(ticket.cantidad_galones).toFixed(2)} galones
+                        Ticket {ticket.numero_ticket}
                         {ticket.id === ticketOriginalId ? " (Actual)" : ""}
                       </option>
                     ))}

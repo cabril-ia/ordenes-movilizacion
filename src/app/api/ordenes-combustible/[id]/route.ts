@@ -168,6 +168,12 @@ const editarOrdenCombustibleSchema = z.object({
     "El kilometraje no puede ser negativo."
   ),
 
+  cantidad_galones: z.coerce
+    .number()
+    .finite()
+    .positive("La cantidad de galones debe ser mayor que cero.")
+    .max(99999999.99, "La cantidad de galones supera el límite permitido."),
+
   galones_tanque: z.coerce.number().finite().min(
     0,
     "Los galones en el tanque no pueden ser negativos."
@@ -448,7 +454,7 @@ export async function PATCH(
       : vehiculo.tipos_vehiculo;
 
     // -------------------------------------------------
-    // Actualizar orden
+    // Actualizar orden (sin cantidad_galones en ordenes_combustible)
     // -------------------------------------------------
 
     const { data: ordenActualizada, error: updateError } = await supabase
@@ -508,6 +514,16 @@ export async function PATCH(
         },
         { status: 403 }
       );
+    }
+
+    // Guardar la cantidad de galones ingresada en el ticket asociado.
+    const { error: errorTicketGalones } = await supabase
+      .from("tickets_combustible")
+      .update({ cantidad_galones: datos.cantidad_galones })
+      .eq("id", ticket.id);
+
+    if (errorTicketGalones) {
+      console.error("Error actualizando galones del ticket:", errorTicketGalones);
     }
 
     return NextResponse.json({

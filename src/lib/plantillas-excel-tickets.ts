@@ -6,7 +6,7 @@ import * as XLSX from 'xlsx';
 // Los encabezados se normalizan al leer: "Número ticket" -> numero_ticket.
 // No usar "Número de ticket": se leería como numero_de_ticket.
 
-const ENCABEZADOS = ['Número compra', 'Número ticket', 'Galones'];
+const ENCABEZADOS = ['Número compra', 'Número ticket', 'Galones (opcional)'];
 
 type Celda = string | number;
 
@@ -47,7 +47,7 @@ function descargar(
 
 const REGLAS_COMUNES = [
   'Número ticket: letras, números o guion (máximo 30 caracteres). Se guarda en mayúsculas.',
-  'Galones: mayor que 0, con máximo 2 decimales (ej.: 10.5 o 10,50).',
+  'Galones (opcional): si lo llenas, debe ser mayor que 0 con máximo 2 decimales (ej.: 10.5 o 10,50). Puedes dejarlo vacío.',
   "Si el ticket empieza con cero (ej.: 007), escríbelo con un apóstrofo delante ('007) para que Excel no quite el cero.",
   'No cambies los nombres de las columnas. Las filas vacías se ignoran.',
   'Solo se lee la primera hoja (Tickets). Esta hoja de instrucciones no se procesa.',
@@ -55,10 +55,10 @@ const REGLAS_COMUNES = [
 ];
 
 // -----------------------------------------------------
-// Importar tickets (lista de compras): compra + ticket + galones
+// Importar tickets (lista de compras): compra + ticket + galones opcionales
 // -----------------------------------------------------
 export function descargarPlantillaImportacion() {
-  const hoja = hojaDesdeFilas([ENCABEZADOS], [18, 18, 12]);
+  const hoja = hojaDesdeFilas([ENCABEZADOS], [18, 18, 18]);
 
   descargar(
     hoja,
@@ -71,9 +71,9 @@ export function descargarPlantillaImportacion() {
       'Un mismo ticket no puede repetirse dentro de la misma compra.',
       '',
       'Ejemplo:',
-      'Número compra | Número ticket | Galones',
-      'COMPRA-001    | 1001          | 10.00',
-      'COMPRA-001    | 1002          | 15.50',
+      'Número compra | Número ticket | Galones (opcional)',
+      'ORDEN-01      | 1001          | ',
+      'ORDEN-01      | 1002          | 15.50',
     ],
     'plantilla-importar-tickets.xlsx'
   );
@@ -84,7 +84,7 @@ export function descargarPlantillaImportacion() {
 // -----------------------------------------------------
 export type TicketPlantilla = {
   numero_ticket: string;
-  cantidad_galones: number;
+  cantidad_galones: number | null;
   estado_ticket: 'disponible' | 'reservado' | 'utilizado';
 };
 
@@ -107,19 +107,19 @@ export function descargarPlantillaSincronizacion(
     ...ordenados.map((t) => [
       numeroCompra,
       String(t.numero_ticket),
-      Number(t.cantidad_galones),
+      t.cantidad_galones == null ? '' : Number(t.cantidad_galones),
       ETIQUETA_ESTADO[t.estado_ticket],
     ]),
   ];
 
   descargar(
-    hojaDesdeFilas(filas, [18, 18, 12, 32]),
+    hojaDesdeFilas(filas, [18, 18, 18, 32]),
     [
       `PLANTILLA PARA AGREGAR / ACTUALIZAR TICKETS DE LA COMPRA ${numeroCompra}`,
       '',
       'La hoja "Tickets" trae los tickets activos actuales de la compra.',
       'Para AGREGAR tickets: añade filas nuevas al final.',
-      'Para CAMBIAR galones: edita la columna Galones de un ticket disponible.',
+      'Para CAMBIAR galones: edita la columna Galones de un ticket disponible (o déjala vacía).',
       'Los tickets reservados o utilizados no se pueden cambiar; si los dejas igual, no pasa nada.',
       'Los tickets que borres del archivo NO se eliminan del sistema (para eso usa "Dar de baja").',
       `Número compra puede quedar vacío, pero si lo llenas debe ser ${numeroCompra}.`,

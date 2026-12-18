@@ -54,7 +54,7 @@ type CompraCombustible = {
 type TicketCombustible = {
   id: string;
   numero_ticket: string;
-  cantidad_galones: number;
+  cantidad_galones: number | null;
   activo: boolean;
   estado_ticket: "disponible" | "reservado" | "utilizado";
 };
@@ -247,7 +247,6 @@ export default function NuevaOrdenCombustiblePage() {
     setCompraCombustibleId(nuevaCompraId);
     setTicketCombustibleId("");
     setTickets([]);
-    setCantidadGalones("");
     setError("");
 
     if (!nuevaCompraId) {
@@ -301,15 +300,6 @@ export default function NuevaOrdenCombustiblePage() {
 
   function manejarCambioTicket(nuevoTicketId: string) {
     setTicketCombustibleId(nuevoTicketId);
-
-    const ticket = tickets.find(
-      (item) => item.id === nuevoTicketId
-    );
-
-    setCantidadGalones(
-      ticket ? String(ticket.cantidad_galones) : ""
-    );
-
     setError("");
   }
 
@@ -340,6 +330,7 @@ export default function NuevaOrdenCombustiblePage() {
       !conductorResponsableId ||
       !conductorTanqueoId ||
       kilometraje === "" ||
+      cantidadGalones === "" ||
       galonesTanque === ""
     ) {
       setError(
@@ -349,8 +340,8 @@ export default function NuevaOrdenCombustiblePage() {
     }
 
     const kilometrajeNumero = Number(kilometraje);
+    const cantidadNumero = Number(cantidadGalones);
     const tanqueNumero = Number(galonesTanque);
-    const cantidadNumero = Number(ticketSeleccionado.cantidad_galones);
 
     if (
       !Number.isFinite(kilometrajeNumero) ||
@@ -360,8 +351,12 @@ export default function NuevaOrdenCombustiblePage() {
       return;
     }
 
-    if (!Number.isFinite(cantidadNumero) || cantidadNumero <= 0) {
-      setError("El ticket seleccionado no tiene una cantidad de galones válida.");
+    if (
+      !Number.isFinite(cantidadNumero) ||
+      cantidadNumero <= 0 ||
+      cantidadNumero > 99999999.99
+    ) {
+      setError("Ingresa una cantidad de galones válida mayor que cero.");
       return;
     }
 
@@ -388,6 +383,7 @@ export default function NuevaOrdenCombustiblePage() {
           conductor_tanqueo_id: conductorTanqueoId,
           vehiculo_id: vehiculoId,
           kilometraje: kilometrajeNumero,
+          cantidad_galones: cantidadNumero,
           galones_tanque: tanqueNumero,
         }),
       });
@@ -402,7 +398,7 @@ export default function NuevaOrdenCombustiblePage() {
 
       setNumeroSolicitudGenerado(Number(resultado.numero_solicitud));
 
-      // Recarga los tickets de la compra para actualizar los galones disponibles.
+      // Recarga los tickets de la compra para actualizar los disponibles.
       void manejarCambioCompra(compraCombustibleId);
     } catch (err) {
       setError(
@@ -628,7 +624,7 @@ export default function NuevaOrdenCombustiblePage() {
                 </h2>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-1">
+              <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-700">
                     Kilometraje *
@@ -644,6 +640,42 @@ export default function NuevaOrdenCombustiblePage() {
                     }}
                     required
                     placeholder="Ej. 125430"
+                    className="campo w-full"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Cantidad de galones *
+                  </label>
+                  <input
+                    type="number"
+                    min="0.01"
+                    max="99999999.99"
+                    step="0.01"
+                    value={cantidadGalones}
+                    onChange={(e) => {
+                      setCantidadGalones(e.target.value);
+                      setError("");
+                    }}
+                    required
+                    placeholder="Ej. 15.50"
+                    className="campo w-full"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Galones de combustible en el tanque *
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={galonesTanque}
+                    onChange={(e) => setGalonesTanque(e.target.value)}
+                    required
+                    placeholder="Ej. 5.00"
                     className="campo w-full"
                   />
                 </div>
@@ -724,8 +756,7 @@ export default function NuevaOrdenCombustiblePage() {
 
                     {tickets.map((item) => (
                       <option key={item.id} value={item.id}>
-                        Ticket {item.numero_ticket} —{" "}
-                        {Number(item.cantidad_galones).toFixed(2)} galones
+                        Ticket {item.numero_ticket}
                       </option>
                     ))}
                   </select>
@@ -764,53 +795,6 @@ export default function NuevaOrdenCombustiblePage() {
                 )}
                 cargando={cargandoTickets}
               />
-            </section>
-
-            <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
-                <Fuel className="text-teal-700" size={17} />
-                <h2 className="text-sm font-semibold text-slate-800">
-                  Cantidad de galones
-                </h2>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Cantidad de galones *
-                  </label>
-                  <input
-                    type="number"
-                    value={cantidadGalones}
-                    readOnly
-                    placeholder="Se completa al seleccionar un ticket"
-                    className="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-semibold text-teal-800 outline-none"
-                  />
-
-                  {ticketSeleccionado && (
-                    <p className="mt-1 text-xs text-teal-700">
-                      Cantidad obtenida del ticket{" "}
-                      {ticketSeleccionado.numero_ticket}.
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">
-                    Galones de combustible en el tanque *
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={galonesTanque}
-                    onChange={(e) => setGalonesTanque(e.target.value)}
-                    required
-                    placeholder="Ej. 5.00"
-                    className="campo w-full"
-                  />
-                </div>
-              </div>
             </section>
 
             <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">

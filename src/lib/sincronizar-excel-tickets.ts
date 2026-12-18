@@ -9,8 +9,8 @@ import {
 // =====================================================
 // AGREGAR / ACTUALIZAR TICKETS DE UNA COMPRA DESDE EXCEL
 // =====================================================
-// Página de tickets de una compra. Columnas: numero_ticket, galones
-// (numero_compra es opcional; si viene, debe ser la compra de la página).
+// Página de tickets de una compra. Columna requerida: numero_ticket.
+// galones es opcional; numero_compra es opcional (si viene, debe ser la compra de la página).
 
 export type EstadoFilaSincronizacion =
   | 'CREADO'
@@ -39,10 +39,10 @@ export interface RespuestaSincronizacionExcel {
 interface FilaSincronizacion {
   numero_compra: string;
   numero_ticket: string;
-  galones: string;
+  galones: string | null;
 }
 
-const COLUMNAS_REQUERIDAS = ['numero_ticket', 'galones'] as const;
+const COLUMNAS_REQUERIDAS = ['numero_ticket'] as const;
 
 function armarRespuesta(
   resultados: ResultadoFilaSincronizacion[]
@@ -69,7 +69,7 @@ export async function sincronizarExcelTickets(
   const filas = await leerFilasExcel(
     file,
     COLUMNAS_REQUERIDAS,
-    'Debe tener numero_ticket y galones (numero_compra es opcional).'
+    'Debe tener numero_ticket (galones y numero_compra son opcionales).'
   );
 
   const compraPagina = numeroCompra.trim().toUpperCase();
@@ -105,10 +105,14 @@ export async function sincronizarExcelTickets(
       continue;
     }
 
-    const galones = parsearGalones(datos['galones']);
-    if (galones === null) {
-      error('Galones inválidos (número mayor a 0, máximo dos decimales).');
-      continue;
+    let galonesNormalizados: string | null = null;
+    if (galonesTexto !== '') {
+      const galones = parsearGalones(datos['galones']);
+      if (galones === null) {
+        error('Galones inválidos (número mayor a 0, máximo dos decimales) o déjalo vacío.');
+        continue;
+      }
+      galonesNormalizados = String(galones);
     }
 
     const filaPrevia = vistos.get(ticket);
@@ -119,7 +123,11 @@ export async function sincronizarExcelTickets(
 
     vistos.set(ticket, filaExcel);
     filasDePayload.push(filaExcel);
-    payload.push({ numero_compra: compra, numero_ticket: ticket, galones: String(galones) });
+    payload.push({
+      numero_compra: compra,
+      numero_ticket: ticket,
+      galones: galonesNormalizados,
+    });
   }
 
   if (payload.length === 0 && erroresLocales.length === 0) {

@@ -61,11 +61,11 @@ export function ImportarTicketsExcel({ onImportSuccess }: ImportarTicketsExcelPr
             </CardTitle>
           </div>
           <Badge variant="outline" className="text-xs font-normal">
-            Columnas: Número compra · Número ticket · Galones
+            Columnas: Número compra · Número ticket · Galones (opcional)
           </Badge>
         </div>
         <CardDescription>
-          Valida las 3 columnas, rechaza tickets repetidos en el archivo o ya registrados y
+          Valida las columnas obligatorias, rechaza tickets repetidos en el archivo o ya registrados y
           guarda el lote completo.
         </CardDescription>
       </CardHeader>

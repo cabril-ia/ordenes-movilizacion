@@ -26,15 +26,19 @@ const numeroTicketSchema = z
   )
   .transform((valor) => valor.toUpperCase());
 
-const galonesSchema = z.coerce
-  .number()
-  .positive("La cantidad de galones debe ser mayor que cero.")
-  .max(99999999.99, "La cantidad de galones supera el límite permitido.")
-  .refine(
-    (valor) => Math.abs(valor * 100 - Math.round(valor * 100)) < 0.000001,
-    "La cantidad de galones admite máximo dos decimales."
-  )
-  .transform((valor) => String(valor));
+const galonesOpcionalesSchema = z.preprocess(
+  (val) => (val === "" || val === undefined || val === null ? null : val),
+  z.coerce
+    .number()
+    .positive("La cantidad de galones debe ser mayor que cero.")
+    .max(99999999.99, "La cantidad de galones supera el límite permitido.")
+    .refine(
+      (valor) => Math.abs(valor * 100 - Math.round(valor * 100)) < 0.000001,
+      "La cantidad de galones admite máximo dos decimales."
+    )
+    .transform((valor) => String(valor))
+    .nullable()
+);
 
 const filaExcelSchema = z.object({
   numero_compra: z
@@ -46,7 +50,7 @@ const filaExcelSchema = z.object({
 
   numero_ticket: numeroTicketSchema,
 
-  galones: galonesSchema,
+  galones: galonesOpcionalesSchema.optional().default(null),
 });
 
 const solicitudExcelSchema = z.object({
@@ -159,7 +163,7 @@ const filaSincronizacionSchema = z.object({
 
   numero_ticket: numeroTicketSchema,
 
-  galones: galonesSchema,
+  galones: galonesOpcionalesSchema.optional().default(null),
 });
 
 const solicitudSincronizacionSchema = z.object({
