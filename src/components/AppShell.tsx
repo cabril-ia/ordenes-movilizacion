@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { obtenerSesion, olvidarSesion } from "@/lib/sesion-cliente";
 import CampanaAvisos from "@/components/CampanaAvisos";
 import AvisoGuardado from "@/components/AvisoGuardado";
+import CierreInactividad from "@/components/CierreInactividad";
 import {
   LayoutDashboard,
   FileText,
@@ -368,6 +369,7 @@ function ShellConMenu({
         </header>
 
         <AvisoGuardado />
+        <CierreInactividad />
         <div className="app-contenido flex-1">{children}</div>
       </div>
     </div>

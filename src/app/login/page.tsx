@@ -1,9 +1,37 @@
 
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+
+// Por qué se llegó al login (lo pone la app en la dirección).
+const MOTIVOS: Record<string, string> = {
+  inactividad:
+    "Tu sesión se cerró por inactividad. Vuelve a iniciar sesión para continuar.",
+};
+
+const ERRORES: Record<string, string> = {
+  inactive:
+    "Tu cuenta está desactivada. Comunícate con el administrador.",
+};
+
+function MensajeMotivo() {
+  const params = useSearchParams();
+  const texto =
+    MOTIVOS[params.get("motivo") ?? ""] ?? ERRORES[params.get("error") ?? ""];
+
+  if (!texto) return null;
+
+  return (
+    <div
+      role="status"
+      className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800"
+    >
+      {texto}
+    </div>
+  );
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -128,6 +156,13 @@ export default function LoginPage() {
                 />
               </div>
             </div>
+
+            {/* Solo mientras no haya un error del intento actual. */}
+            {!error && (
+              <Suspense fallback={null}>
+                <MensajeMotivo />
+              </Suspense>
+            )}
 
             {error && (
               <div
