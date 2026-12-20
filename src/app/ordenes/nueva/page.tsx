@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { urlConAviso } from "@/components/AvisoGuardado";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { obtenerSesion } from "@/lib/sesion-cliente";
@@ -365,7 +366,7 @@ export default function NuevaOrdenPage() {
         );
       }
 
-      router.push("/ordenes");
+      router.push(urlConAviso("/ordenes", "orden-creada"));
       router.refresh();
     } catch (err) {
       setError(

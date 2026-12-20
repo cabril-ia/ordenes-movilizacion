@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { urlConAviso } from "@/components/AvisoGuardado";
 import Link from "next/link";
 import { obtenerSesion } from "@/lib/sesion-cliente";
 import {
@@ -87,7 +88,7 @@ export default function NuevaRutaPage() {
         throw new Error(datos.error || "No se pudo registrar la ruta.");
       }
 
-      router.push("/rutas");
+      router.push(urlConAviso("/rutas", "ruta-creada"));
       router.refresh();
     } catch (err) {
       setError(

@@ -168,15 +168,52 @@ export async function GET() {
       );
     }
 
-    // 5. Relacionar cada perfil con su correo.
+    // 5. Correos bloqueados por intentos fallidos de inicio de sesión
+    //    (supabase/limite-intentos-login.sql).
+    const { data: bloqueos, error: bloqueosError } = await admin
+      .from("intentos_login")
+      .select("email, bloqueado_hasta")
+      .gt("bloqueado_hasta", new Date().toISOString());
+
+    if (bloqueosError) {
+      console.error("Error consultando bloqueos de login:", bloqueosError.message);
+    }
+
+    const bloqueoPorCorreo = new Map(
+      (bloqueos ?? []).map((fila) => [
+        String(fila.email).toLowerCase(),
+        String(fila.bloqueado_hasta),
+      ])
+    );
+
+    const ahora = Date.now();
+
+    // 6. Relacionar cada perfil con su correo y su bloqueo.
     const usuarios = (perfiles ?? []).map((perfil) => {
       const usuarioAuth = usuariosAuth.users.find(
         (usuario) => usuario.id === perfil.id
       );
 
+      const email = usuarioAuth?.email ?? "";
+
+      // El bloqueo puede estar en la tabla de intentos o en Supabase Auth.
+      const fechas = [
+        bloqueoPorCorreo.get(email.toLowerCase()),
+        usuarioAuth?.banned_until,
+      ].filter(
+        (fecha): fecha is string =>
+          Boolean(fecha) && new Date(fecha as string).getTime() > ahora
+      );
+
+      const bloqueadoHasta =
+        fechas.sort(
+          (a, b) => new Date(b).getTime() - new Date(a).getTime()
+        )[0] ?? null;
+
       return {
         ...perfil,
-        email: usuarioAuth?.email ?? "",
+        email,
+        bloqueado_hasta: bloqueadoHasta,
       };
     });
 

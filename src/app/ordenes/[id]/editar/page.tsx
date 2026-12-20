@@ -8,6 +8,7 @@ import {
   type FormEvent,
 } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { urlConAviso } from "@/components/AvisoGuardado";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import {
@@ -450,7 +451,7 @@ function EditarOrdenContenido() {
         );
       }
 
-      router.push("/ordenes");
+      router.push(urlConAviso("/ordenes", "orden-actualizada"));
       router.refresh();
     } catch (err) {
       setError(

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { useRouter } from "next/navigation";
+import { urlConAviso } from "@/components/AvisoGuardado";
 import { obtenerSesion } from "@/lib/sesion-cliente";
 import {
   UserPlus,
@@ -31,7 +32,6 @@ export default function NuevoUsuarioPage() {
   const [mostrarPassword, setMostrarPassword] = useState(false);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
-  const [exito, setExito] = useState("");
 
   useEffect(() => {
     async function verificarAcceso() {
@@ -57,7 +57,6 @@ export default function NuevoUsuarioPage() {
     e.preventDefault();
 
     setError("");
-    setExito("");
 
     if (nombre.trim().length < 2) {
       setError("Ingresa un nombre válido.");
@@ -108,20 +107,8 @@ export default function NuevoUsuarioPage() {
         );
       }
 
-      setExito(
-        "Usuario creado correctamente. Ya puedes encontrarlo en el listado."
-      );
-
-      setNombre("");
-      setEmail("");
-      setRol("operador");
-      setPassword("");
-      setConfirmarPassword("");
-
-      setTimeout(() => {
-        router.push("/usuarios");
-        router.refresh();
-      }, 2000);
+      router.push(urlConAviso("/usuarios", "usuario-creado"));
+      router.refresh();
     } catch (err) {
       setError(
         err instanceof Error
@@ -367,12 +354,6 @@ export default function NuevoUsuarioPage() {
             {error && (
               <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
                 {error}
-              </div>
-            )}
-
-            {exito && (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
-                {exito}
               </div>
             )}
 

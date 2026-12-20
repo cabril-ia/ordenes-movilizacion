@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { urlConAviso } from "@/components/AvisoGuardado";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -139,7 +140,7 @@ function ContenidoEditarCompra() {
         );
       }
 
-      router.push("/compras-combustible");
+      router.push(urlConAviso("/compras-combustible", "compra-actualizada"));
       router.refresh();
     } catch (err) {
       setError(

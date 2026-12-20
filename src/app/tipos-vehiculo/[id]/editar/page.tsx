@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { urlConAviso } from "@/components/AvisoGuardado";
 import Link from "next/link";
 import { obtenerSesion } from "@/lib/sesion-cliente";
 import {
@@ -145,7 +146,7 @@ function EditarTipoVehiculoContenido() {
         throw new Error(datos.error || "No se pudieron guardar los cambios.");
       }
 
-      router.push("/tipos-vehiculo");
+      router.push(urlConAviso("/tipos-vehiculo", "tipo-actualizado"));
       router.refresh();
     } catch (err) {
       setError(

@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { urlConAviso } from "@/components/AvisoGuardado";
 import {
   ArrowLeft,
   Save,
@@ -138,7 +139,7 @@ export default function NuevaCompraCombustiblePage() {
         );
       }
 
-      router.push("/compras-combustible");
+      router.push(urlConAviso("/compras-combustible", "compra-creada"));
       router.refresh();
     } catch (err) {
       setError(

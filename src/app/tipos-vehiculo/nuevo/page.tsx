@@ -4,6 +4,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { urlConAviso } from "@/components/AvisoGuardado";
 import { ArrowLeft, Save, Tags, Loader2, AlertCircle } from "lucide-react";
 import Breadcrumbs from "@/components/Breadcrumbs";
 
@@ -39,7 +40,7 @@ export default function NuevoTipoVehiculoPage() {
         );
       }
 
-      router.push("/tipos-vehiculo");
+      router.push(urlConAviso("/tipos-vehiculo", "tipo-creado"));
       router.refresh();
     } catch (err) {
       setError(

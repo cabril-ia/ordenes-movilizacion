@@ -21,6 +21,7 @@ import {
   UserCog,
   CheckCircle2,
   XCircle,
+  LockOpen,
 } from "lucide-react";
 
 type Usuario = {
@@ -30,6 +31,8 @@ type Usuario = {
   rol: "administrador" | "operador";
   activo: boolean;
   created_at: string;
+  // Bloqueado por 3 intentos fallidos de inicio de sesión (o null).
+  bloqueado_hasta: string | null;
 };
 
 type DatosFormulario = {
@@ -240,6 +243,42 @@ export default function UsuariosPage() {
   };
 
   const pedirConfirmacion = useConfirmar();
+
+  const desbloquear = async (usuario: Usuario) => {
+    const confirmado = await pedirConfirmacion(
+      `¿Desbloquear la cuenta de ${usuario.nombre}? Podrá iniciar sesión de inmediato.`
+    );
+
+    if (!confirmado) return;
+
+    setCambiandoEstado(usuario.id);
+    setError("");
+    setMensaje("");
+
+    try {
+      const response = await fetch(
+        `/api/usuarios/${usuario.id}/desbloquear`,
+        { method: "POST" }
+      );
+
+      const resultado = await response.json();
+
+      if (!response.ok) {
+        throw new Error(resultado.error || "No se pudo desbloquear el usuario.");
+      }
+
+      setMensaje("Usuario desbloqueado correctamente.");
+      await cargarUsuarios();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Ocurrió un error al desbloquear el usuario."
+      );
+    } finally {
+      setCambiandoEstado(null);
+    }
+  };
 
   const cambiarEstado = async (usuario: Usuario) => {
     const accion = usuario.activo ? "desactivar" : "activar";
@@ -552,6 +591,19 @@ export default function UsuariosPage() {
                               >
                                 {usuario.activo ? "Activo" : "Inactivo"}
                               </span>
+                              {usuario.bloqueado_hasta && (
+                                <span
+                                  className="badge mt-1 ml-1 bg-amber-50 px-2 py-0.5 font-medium text-amber-700"
+                                  title={`Bloqueado por intentos fallidos hasta las ${new Date(
+                                    usuario.bloqueado_hasta
+                                  ).toLocaleTimeString("es-EC", {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })}`}
+                                >
+                                  Bloqueado
+                                </span>
+                              )}
                             </div>
                           </div>
                         </td>
@@ -579,6 +631,18 @@ export default function UsuariosPage() {
                             >
                               <Pencil size={16} />
                             </button>
+
+                            {usuario.bloqueado_hasta && (
+                              <button
+                                type="button"
+                                onClick={() => desbloquear(usuario)}
+                                disabled={cambiandoEstado === usuario.id}
+                                title="Desbloquear (intentos fallidos de inicio de sesión)"
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-amber-200 text-amber-700 transition hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <LockOpen size={16} />
+                              </button>
+                            )}
 
                             <button
                               type="button"

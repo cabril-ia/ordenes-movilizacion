@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { urlConAviso } from "@/components/AvisoGuardado";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import SemaforoCombustible from "@/components/SemaforoCombustible";
@@ -107,9 +108,6 @@ export default function NuevaOrdenCombustiblePage() {
   const [cargandoCatalogos, setCargandoCatalogos] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
-  const [numeroSolicitudGenerado, setNumeroSolicitudGenerado] = useState<
-    number | null
-  >(null);
 
   const [fecha, setFecha] = useState(fechaDeHoy);
 
@@ -368,7 +366,6 @@ export default function NuevaOrdenCombustiblePage() {
     try {
       setGuardando(true);
       setError("");
-      setNumeroSolicitudGenerado(null);
 
       const respuesta = await fetch("/api/ordenes-combustible", {
         method: "POST",
@@ -396,10 +393,8 @@ export default function NuevaOrdenCombustiblePage() {
         );
       }
 
-      setNumeroSolicitudGenerado(Number(resultado.numero_solicitud));
-
-      // Recarga los tickets de la compra para actualizar los disponibles.
-      void manejarCambioCompra(compraCombustibleId);
+      router.push(urlConAviso("/ordenes-combustible", "combustible-creada"));
+      router.refresh();
     } catch (err) {
       setError(
         err instanceof Error
@@ -449,24 +444,6 @@ export default function NuevaOrdenCombustiblePage() {
         {error && (
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
             {error}
-          </div>
-        )}
-
-        {numeroSolicitudGenerado !== null && (
-          <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-800">
-            <p className="font-semibold">
-              ¡Orden de combustible creada correctamente!
-            </p>
-            <p className="mt-1">
-              Número de solicitud:{" "}
-              <strong>{numeroSolicitudGenerado}</strong>
-            </p>
-            <Link
-              href="/ordenes-combustible"
-              className="mt-2 inline-block font-semibold underline"
-            >
-              Volver al listado de órdenes
-            </Link>
           </div>
         )}
 

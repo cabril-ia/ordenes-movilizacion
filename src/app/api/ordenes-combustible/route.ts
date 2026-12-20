@@ -464,61 +464,51 @@ export async function POST(request: Request) {
       : vehiculo.tipos_vehiculo;
 
     // -------------------------------------------------
-    // Insertar orden (sin cantidad_galones en ordenes_combustible)
+    // Crear la orden y guardar los galones en el ticket, en un solo paso:
+    // si algo falla no se guarda nada
+    // (supabase/crear-orden-combustible-un-paso.sql).
     // -------------------------------------------------
 
-    const { data: orden, error: insertError } = await supabase
-      .from("ordenes_combustible")
-      .insert({
-        compra_combustible_id: compra.id,
-        ticket_combustible_id: ticket.id,
+    const { data: creada, error: insertError } = await supabase.rpc(
+      "crear_orden_combustible",
+      {
+        p_orden: {
+          compra_combustible_id: compra.id,
+          ticket_combustible_id: ticket.id,
 
-        conductor_responsable_id: conductorResponsable.id,
-        nombre_conductor_responsable: conductorResponsable.nombre,
+          conductor_responsable_id: conductorResponsable.id,
+          nombre_conductor_responsable: conductorResponsable.nombre,
 
-        conductor_tanqueo_id: conductorTanqueo.id,
-        nombre_conductor_tanqueo: conductorTanqueo.nombre,
+          conductor_tanqueo_id: conductorTanqueo.id,
+          nombre_conductor_tanqueo: conductorTanqueo.nombre,
 
-        vehiculo_id: vehiculo.id,
-        codigo_vehiculo_mtop: vehiculo.registro,
-        tipo_vehiculo_id: vehiculo.tipo_vehiculo_id,
-        nombre_tipo_vehiculo: tipoVehiculo?.nombre ?? null,
-        marca: vehiculo.marca,
-        placa: vehiculo.placa,
+          vehiculo_id: vehiculo.id,
+          codigo_vehiculo_mtop: vehiculo.registro,
+          tipo_vehiculo_id: vehiculo.tipo_vehiculo_id,
+          nombre_tipo_vehiculo: tipoVehiculo?.nombre ?? null,
+          marca: vehiculo.marca,
+          placa: vehiculo.placa,
 
-        kilometraje: datos.kilometraje,
-        galones_tanque: datos.galones_tanque,
+          kilometraje: datos.kilometraje,
+          galones_tanque: datos.galones_tanque,
 
-        tarjeta,
-        fecha: datos.fecha,
-        created_by: user.id,
-      })
-      .select("id, numero_solicitud")
-      .single();
+          tarjeta,
+          fecha: datos.fecha,
+        },
+        p_galones: datos.cantidad_galones,
+      }
+    );
+
+    const orden = creada as { id: string; numero_solicitud: number } | null;
 
     if (insertError || !orden) {
       console.error("Error al crear orden de combustible:", insertError);
 
       return NextResponse.json(
-        { error: "No se pudo crear la orden de combustible." },
-        { status: 500 }
-      );
-    }
-
-    // Guardar la cantidad de galones en el ticket de la orden.
-    // Se hace con una función SQL porque el operador no puede modificar
-    // tickets directamente (supabase/guardar-galones-orden-combustible.sql).
-    const { error: errorTicketGalones } = await supabase.rpc(
-      "guardar_galones_orden_combustible",
-      { p_orden_id: orden.id, p_galones: datos.cantidad_galones }
-    );
-
-    if (errorTicketGalones) {
-      console.error("Error guardando galones del ticket:", errorTicketGalones);
-
-      return NextResponse.json(
         {
-          error: `La orden se creó, pero no se pudieron guardar los galones: ${errorTicketGalones.message} Edita la orden para ingresarlos de nuevo.`,
+          error: insertError?.message
+            ? `No se pudo crear la orden de combustible: ${insertError.message}`
+            : "No se pudo crear la orden de combustible.",
         },
         { status: 500 }
       );

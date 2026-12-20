@@ -8,6 +8,7 @@ import {
   type FormEvent,
 } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { urlConAviso } from "@/components/AvisoGuardado";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import SemaforoCombustible from "@/components/SemaforoCombustible";
@@ -131,7 +132,6 @@ function EditarOrdenCombustibleContenido() {
   const [cargandoCatalogos, setCargandoCatalogos] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
-  const [guardadoCorrecto, setGuardadoCorrecto] = useState(false);
   const [rol, setRol] = useState("");
   const [usuarioId, setUsuarioId] = useState("");
   const [numeroSolicitud, setNumeroSolicitud] = useState("");
@@ -448,7 +448,6 @@ function EditarOrdenCombustibleContenido() {
     try {
       setGuardando(true);
       setError("");
-      setGuardadoCorrecto(false);
 
       const respuesta = await fetch(`/api/ordenes-combustible/${ordenId}`, {
         method: "PATCH",
@@ -476,8 +475,8 @@ function EditarOrdenCombustibleContenido() {
         );
       }
 
-      setGuardadoCorrecto(true);
-      void manejarCambioCompra(compraCombustibleId, ticketCombustibleId);
+      router.push(urlConAviso("/ordenes-combustible", "combustible-actualizada"));
+      router.refresh();
     } catch (err) {
       setError(
         err instanceof Error
@@ -518,28 +517,6 @@ function EditarOrdenCombustibleContenido() {
         {error && (
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
             {error}
-          </div>
-        )}
-
-        {guardadoCorrecto && (
-          <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-800">
-            <p className="font-semibold">
-              ¡Orden de combustible actualizada correctamente!
-            </p>
-            <div className="mt-2 flex flex-wrap gap-4">
-              <Link
-                href={`/ordenes-combustible/${ordenId}`}
-                className="font-semibold underline"
-              >
-                Ver detalle de la orden
-              </Link>
-              <Link
-                href="/ordenes-combustible"
-                className="font-semibold underline"
-              >
-                Volver al listado de órdenes
-              </Link>
-            </div>
           </div>
         )}
 

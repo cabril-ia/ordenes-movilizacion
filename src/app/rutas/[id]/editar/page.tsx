@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { urlConAviso } from "@/components/AvisoGuardado";
 import Link from "next/link";
 import { obtenerSesion } from "@/lib/sesion-cliente";
 import {
@@ -154,7 +155,7 @@ function EditarRutaContenido() {
         throw new Error(datos.error || "No se pudo actualizar la ruta.");
       }
 
-      router.push("/rutas");
+      router.push(urlConAviso("/rutas", "ruta-actualizada"));
       router.refresh();
     } catch (err) {
       setError(
