@@ -516,14 +516,23 @@ export async function PATCH(
       );
     }
 
-    // Guardar la cantidad de galones ingresada en el ticket asociado.
-    const { error: errorTicketGalones } = await supabase
-      .from("tickets_combustible")
-      .update({ cantidad_galones: datos.cantidad_galones })
-      .eq("id", ticket.id);
+    // Guardar la cantidad de galones en el ticket de la orden.
+    // Se hace con una función SQL porque el operador no puede modificar
+    // tickets directamente (supabase/guardar-galones-orden-combustible.sql).
+    const { error: errorTicketGalones } = await supabase.rpc(
+      "guardar_galones_orden_combustible",
+      { p_orden_id: id, p_galones: datos.cantidad_galones }
+    );
 
     if (errorTicketGalones) {
-      console.error("Error actualizando galones del ticket:", errorTicketGalones);
+      console.error("Error guardando galones del ticket:", errorTicketGalones);
+
+      return NextResponse.json(
+        {
+          error: `La orden se actualizó, pero no se pudieron guardar los galones: ${errorTicketGalones.message} Edita la orden para ingresarlos de nuevo.`,
+        },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({

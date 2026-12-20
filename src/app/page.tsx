@@ -14,7 +14,6 @@ import {
   Receipt,
   Map,
   UserCog,
-  Plus,
   ArrowUpRight,
   Clock3,
   CheckCircle2,
@@ -254,16 +253,6 @@ export default function Home() {
                   : "Consulta y gestiona tus órdenes de movilización."}
               </p>
             </div>
-
-            {(rol === "administrador" || rol === "operador") && (
-              <Link
-                href="/ordenes/nueva"
-                className="btn btn-primario"
-              >
-                <Plus size={18} />
-                Nueva orden
-              </Link>
-            )}
           </section>
 
           {/* ESTADÍSTICAS REALES */}

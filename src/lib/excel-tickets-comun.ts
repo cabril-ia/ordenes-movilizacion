@@ -22,7 +22,9 @@ function normalizarEncabezado(col: string): string {
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
+    .replace(/^_+|_+$/g, '')
+    // "Galones (opcional)" -> "galones": la palabra opcional no cambia la columna.
+    .replace(/_opcional$/, '');
 }
 
 // Lee la primera hoja y verifica que existan las columnas requeridas.
