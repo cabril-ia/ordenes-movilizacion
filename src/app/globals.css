@@ -1,4 +1,3 @@
-
 @import "tailwindcss";
 
 :root {
@@ -37,12 +36,8 @@ body {
 
 /* ================================================================
    Estilos compartidos de la interfaz.
-   Úsalos en lugar de repetir las mismas clases en cada pantalla.
-   Las clases utilitarias que se agreguen al lado (w-full, mt-4, ...)
-   siempre tienen prioridad sobre estas.
    ================================================================ */
 @layer components {
-  /* Botones */
   .btn {
     @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60;
   }
@@ -63,17 +58,14 @@ body {
     @apply bg-red-600 text-white shadow-sm hover:bg-red-700;
   }
 
-  /* Campos de formulario: input, select y textarea */
   .campo {
     @apply rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500;
   }
 
-  /* Insignias de estado (el color se agrega aparte) */
   .badge {
     @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold;
   }
 
-  /* Tablas de listado */
   .tabla {
     @apply w-full text-left text-sm;
   }
@@ -88,5 +80,228 @@ body {
 
   .tabla td {
     @apply px-5 py-4;
+  }
+}
+
+/* ================================================================
+   Orden de movilización: encabezado, tabla y firmas
+   ================================================================ */
+.copia-orden {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.encabezado-mov-grid {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 5px;
+}
+
+.logo-mov-izq {
+  display: flex;
+  align-items: center;
+}
+
+.logo-mov-img {
+  height: 36px;
+  width: auto;
+  object-fit: contain;
+}
+
+.encabezado-mov-centro {
+  text-align: center;
+  line-height: 1.18;
+}
+
+.titulo-mov-distrito {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.titulo-mov-sub {
+  font-size: 10px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.encabezado-mov-der {
+  max-width: 185px;
+  text-align: right;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: #1d4ed8;
+  text-transform: uppercase;
+}
+
+.tabla-orden {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.tabla-orden th,
+.tabla-orden td {
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+  padding: 4px 5px;
+  font-size: 9.5px;
+  line-height: 1.15;
+}
+
+.tabla-orden .celda-label {
+  white-space: normal;
+  font-size: 8.5px;
+  line-height: 1.12;
+  padding: 4px 5px;
+}
+
+.firmas-orden {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 36px;
+  margin-top: 8px;
+  align-items: start;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.bloque-firma-orden {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+}
+
+.linea-firma-orden {
+  width: 100%;
+  max-width: 240px;
+  height: 22px;
+  border-bottom: 1px solid #0f172a;
+  margin: 0 auto 4px;
+}
+
+.titulo-firma-orden {
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.18;
+  text-transform: uppercase;
+}
+
+.subtexto-firma-orden {
+  margin-top: 2px;
+  font-size: 9.5px;
+  color: #334155;
+}
+
+/* ================================================================
+   Combustible: encabezado y firmas
+   ================================================================ */
+.encabezado-comb-grid {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-comb-izq {
+  display: flex;
+  align-items: center;
+}
+
+.encabezado-comb-centro {
+  text-align: center;
+}
+
+.encabezado-comb-der {
+  max-width: 190px;
+  text-align: right;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #1d4ed8;
+  text-transform: uppercase;
+}
+
+.firmas-comb {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+  margin-top: 18px;
+  align-items: end;
+}
+
+.firmas-comb .linea-firma {
+  margin-top: 34px;
+  margin-bottom: 6px;
+}
+
+@page {
+  margin: 8mm;
+}
+
+@media print {
+  .copia-orden {
+    padding: 0;
+    margin: 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .copia-secundaria {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .encabezado-mov-grid {
+    margin-bottom: 4px;
+  }
+
+  .logo-mov-img {
+    height: 32px;
+  }
+
+  .tabla-orden th,
+  .tabla-orden td {
+    padding: 3px 4px;
+    font-size: 9px;
+    line-height: 1.12;
+  }
+
+  .tabla-orden .celda-label {
+    font-size: 8px;
+    padding: 3px 4px;
+  }
+
+  .firmas-orden {
+    margin-top: 6px;
+    column-gap: 30px;
+  }
+
+  .linea-firma-orden {
+    height: 20px;
+    margin-bottom: 4px;
+    border-bottom-color: #0f172a;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .encabezado-comb-der,
+  .encabezado-mov-der {
+    color: #1d4ed8;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .firmas-comb .linea-firma {
+    margin-top: 36px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

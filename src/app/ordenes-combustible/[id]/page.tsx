@@ -345,7 +345,7 @@ function ContenidoDetalleOrdenCombustible() {
         }
 
         .titulo-direccion {
-          font-size: 10pt;
+          font-size: 12pt;
         }
 
         .fila-datos-comb {
@@ -354,12 +354,12 @@ function ContenidoDetalleOrdenCombustible() {
           align-items: end;
           margin-top: 3mm;
           margin-bottom: 1mm;
-          font-size: 8.5pt;
+          font-size: 12pt;
           font-weight: bold;
         }
 
         .tipo-copia {
-          font-size: 7.5pt;
+          font-size: 12pt;
           font-weight: normal;
           letter-spacing: 1px;
         }
@@ -377,7 +377,7 @@ function ContenidoDetalleOrdenCombustible() {
           width: 100%;
           border-collapse: collapse;
           table-layout: fixed;
-          font-size: 8.5pt;
+          font-size: 12pt;
         }
 
         .tabla-comb th,
@@ -402,7 +402,7 @@ function ContenidoDetalleOrdenCombustible() {
           grid-template-columns: 1fr 1fr;
           gap: 14mm;
           margin-top: 3mm;
-          font-size: 8.5pt;
+          font-size: 12pt;
           text-align: center;
         }
 

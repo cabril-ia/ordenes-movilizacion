@@ -59,14 +59,28 @@ export function FormatoOrdenImpresion({
 
   return (
     <div className={`copia-combustible ${esCopia ? "copia-secundaria" : ""}`}>
-      <div className="encabezado-comb">
-        <div className="titulo-ministerio">
-          MINISTERIO DE INFRAESTRUCTURA Y TECNOLOGIA
+      <div className="encabezado-comb encabezado-comb-grid">
+        <div className="logo-comb-izq">
+          <img
+            src="/images/logo-gobierno-ecuador.png"
+            alt="Gobierno del Ecuador"
+            className="h-12 w-auto object-contain"
+          />
         </div>
-        <div className="titulo-direccion">
-          Dirección Administrativa
+
+        <div className="encabezado-comb-centro">
+          <div className="titulo-ministerio">
+            DIRECCIÓN DISTRITAL DE 07D02 MACHALA - EL ORO
+          </div>
+          <div className="titulo-direccion">
+            Dirección Administrativa
+          </div>
+          <div className="titulo-direccion">Consumo de Combustible</div>
         </div>
-        <div className="titulo-direccion">Consumo de Combustible</div>
+
+        <div className="encabezado-comb-der">
+          MINISTERIO DE INFRAESTRUCTURA Y TECNOLOGÍA
+        </div>
       </div>
 
       <div className="fila-datos-comb">
@@ -100,12 +114,12 @@ export function FormatoOrdenImpresion({
         </tbody>
       </table>
 
-      <div className="firmas-comb">
+      <div className="firmas-comb mt-4">
         <div>
           <div className="referencia-comb">
-            # COMPRA DE COMBUSTIBLE: {orden.numero_compra || "—"}
+            # Orden de Compra: {orden.numero_compra || "—"}
           </div>
-          <div className="linea-firma" />
+          <div className="linea-firma mt-10 mb-1.5" />
           <div className="nombre-firma">{orden.nombre_conductor_tanqueo}</div>
         </div>
 
@@ -113,7 +127,7 @@ export function FormatoOrdenImpresion({
           <div className="referencia-comb">
             # TICKET: {orden.numero_ticket || "—"}
           </div>
-          <div className="linea-firma" />
+          <div className="linea-firma mt-10 mb-1.5" />
           <div className="nombre-firma">Administrador de Combustible</div>
         </div>
       </div>
