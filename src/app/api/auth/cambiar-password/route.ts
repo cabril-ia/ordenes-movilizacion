@@ -3,6 +3,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { mensajeErrorAuth } from "@/lib/mensajes-password";
+import {
+  estaCaducada,
+  MENSAJE_CADUCADA,
+  SIN_VIGENCIA,
+} from "@/lib/password-temporal";
 
 const passwordSchema = z.object({
   password: z
@@ -67,14 +74,28 @@ export async function POST(request: Request) {
       );
     }
 
+    // Entró a tiempo pero dejó la pantalla abierta hasta que caducó.
+    if (estaCaducada(user.app_metadata)) {
+      await supabase.auth.signOut({ scope: "local" });
+
+      return NextResponse.json({ error: MENSAJE_CADUCADA }, { status: 403 });
+    }
+
     // 4. Cambiar la contraseña en Supabase Auth.
     const { error: cambioError } = await supabase.auth.updateUser({
       password,
     });
 
     if (cambioError) {
+      console.error("Error cambiando la contraseña:", cambioError.message);
+
       return NextResponse.json(
-        { error: cambioError.message },
+        {
+          error: mensajeErrorAuth(
+            cambioError,
+            "No se pudo actualizar la contraseña. Inténtalo nuevamente."
+          ),
+        },
         { status: 400 }
       );
     }
@@ -97,6 +118,17 @@ export async function POST(request: Request) {
         },
         { status: 500 }
       );
+    }
+
+    // 6. Quitar la caducidad. Si falla no importa: solo se revisa mientras
+    //    el cambio esté pendiente, y ya no lo está.
+    const { error: vigenciaError } =
+      await createAdminClient().auth.admin.updateUserById(user.id, {
+        app_metadata: SIN_VIGENCIA,
+      });
+
+    if (vigenciaError) {
+      console.error("Error quitando la caducidad:", vigenciaError.message);
     }
 
     return NextResponse.json({

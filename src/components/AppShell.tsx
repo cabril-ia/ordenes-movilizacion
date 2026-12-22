@@ -19,6 +19,7 @@ import {
   Receipt,
   Map,
   UserCog,
+  CircleUserRound,
   FileSpreadsheet,
   ChartColumn,
   Truck,
@@ -42,6 +43,7 @@ const menuGeneral: ItemMenu[] = [
   { label: "Panel principal", icon: LayoutDashboard, href: "/" },
   { label: "Órdenes de Movilización", icon: FileText, href: "/ordenes" },
   { label: "Órdenes de Combustible", icon: Fuel, href: "/ordenes-combustible" },
+  { label: "Mi perfil", icon: CircleUserRound, href: "/perfil" },
 ];
 
 const menuAdministracion: ItemMenu[] = [
@@ -362,9 +364,14 @@ function ShellConMenu({
               </p>
             </div>
 
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-600 text-sm font-bold text-white">
+            <Link
+              href="/perfil"
+              aria-label="Mi perfil"
+              title="Mi perfil"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-600 text-sm font-bold text-white transition hover:bg-teal-700"
+            >
               {inicial}
-            </div>
+            </Link>
           </div>
         </header>
 

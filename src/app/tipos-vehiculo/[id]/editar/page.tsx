@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
+import EmpezarLimpio from "@/components/EmpezarLimpio";
 import { urlConAviso } from "@/components/AvisoGuardado";
 import Link from "next/link";
 import { obtenerSesion } from "@/lib/sesion-cliente";
@@ -274,7 +275,7 @@ function EditarTipoVehiculoContenido() {
   );
 }
 
-export default function EditarTipoVehiculoPage() {
+function ContenidoEditarTipoVehiculoPage() {
   return (
     <Suspense
       fallback={
@@ -288,5 +289,14 @@ export default function EditarTipoVehiculoPage() {
     >
       <EditarTipoVehiculoContenido />
     </Suspense>
+  );
+}
+
+// Al salir se borra lo escrito: la próxima visita empieza limpia.
+export default function EditarTipoVehiculoPage() {
+  return (
+    <EmpezarLimpio>
+      <ContenidoEditarTipoVehiculoPage />
+    </EmpezarLimpio>
   );
 }

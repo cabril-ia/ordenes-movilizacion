@@ -5,6 +5,12 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { SOLO_ADMIN, verificarPermiso } from "@/lib/permisos";
+import {
+  estaCaducada,
+  fechaVencimiento,
+  nuevaVigencia,
+} from "@/lib/password-temporal";
+import { mensajeErrorAuth } from "@/lib/mensajes-password";
 
 
 const usuarioSchema = z.object({
@@ -58,12 +64,19 @@ export async function POST(request: Request) {
         user_metadata: {
           full_name: nombre,
         },
+        // La contraseña temporal caduca si no la cambia a tiempo.
+        app_metadata: nuevaVigencia(),
       });
 
     if (creacionError || !nuevoUsuario.user) {
+      console.error("Error creando la cuenta:", creacionError?.message);
+
       return NextResponse.json(
         {
-          error: creacionError?.message ?? "No se pudo crear la cuenta.",
+          error: mensajeErrorAuth(
+            creacionError,
+            "No se pudo crear la cuenta."
+          ),
         },
         { status: 400 }
       );
@@ -140,7 +153,9 @@ export async function GET() {
 
     const { data: perfiles, error: perfilesError } = await admin
       .from("profiles")
-      .select("id, nombre, rol, activo, created_at, updated_at")
+      .select(
+        "id, nombre, rol, activo, debe_cambiar_password, created_at, updated_at"
+      )
       .order("created_at", { ascending: false });
 
     if (perfilesError) {
@@ -210,10 +225,23 @@ export async function GET() {
           (a, b) => new Date(b).getTime() - new Date(a).getTime()
         )[0] ?? null;
 
+      // Contraseña temporal sin cambiar: ¿ya venció?, ¿ha entrado alguna vez?
+      const acceso = !perfil.debe_cambiar_password
+        ? null
+        : estaCaducada(usuarioAuth?.app_metadata)
+          ? "caducada"
+          : usuarioAuth?.last_sign_in_at
+            ? "temporal"
+            : "pendiente";
+
       return {
         ...perfil,
         email,
         bloqueado_hasta: bloqueadoHasta,
+        acceso,
+        temporal_vence: acceso
+          ? fechaVencimiento(usuarioAuth?.app_metadata)
+          : null,
       };
     });
 

@@ -8,6 +8,7 @@ import {
   type FormEvent,
 } from "react";
 import { useParams, useRouter } from "next/navigation";
+import EmpezarLimpio from "@/components/EmpezarLimpio";
 import { urlConAviso } from "@/components/AvisoGuardado";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -907,7 +908,7 @@ function EditarOrdenContenido() {
   );
 }
 
-export default function EditarOrdenPage() {
+function ContenidoEditarOrdenPage() {
   return (
     <Suspense
       fallback={
@@ -918,5 +919,14 @@ export default function EditarOrdenPage() {
     >
       <EditarOrdenContenido />
     </Suspense>
+  );
+}
+
+// Al salir se borra lo escrito: la próxima visita empieza limpia.
+export default function EditarOrdenPage() {
+  return (
+    <EmpezarLimpio>
+      <ContenidoEditarOrdenPage />
+    </EmpezarLimpio>
   );
 }

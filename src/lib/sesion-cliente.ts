@@ -21,6 +21,7 @@ export type RolUsuario = "administrador" | "operador";
 export type SesionCliente = {
   usuarioId: string;
   nombre: string;
+  email: string;
   rol: RolUsuario;
 };
 
@@ -84,6 +85,7 @@ async function consultarSesion(): Promise<SesionCliente | null> {
   return {
     usuarioId: user.id,
     nombre: perfil.nombre || "Usuario",
+    email: user.email ?? "",
     rol: perfil.rol,
   };
 }

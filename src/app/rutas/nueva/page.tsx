@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import EmpezarLimpio from "@/components/EmpezarLimpio";
 import { urlConAviso } from "@/components/AvisoGuardado";
 import Link from "next/link";
 import { obtenerSesion } from "@/lib/sesion-cliente";
@@ -16,7 +17,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
-export default function NuevaRutaPage() {
+function ContenidoNuevaRutaPage() {
   const router = useRouter();
   const [verificandoAcceso, setVerificandoAcceso] = useState(true);
 
@@ -266,5 +267,14 @@ export default function NuevaRutaPage() {
         </form>
       </div>
     </main>
+  );
+}
+
+// Al salir se borra lo escrito: la próxima visita empieza limpia.
+export default function NuevaRutaPage() {
+  return (
+    <EmpezarLimpio>
+      <ContenidoNuevaRutaPage />
+    </EmpezarLimpio>
   );
 }

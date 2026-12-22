@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
+import EmpezarLimpio from "@/components/EmpezarLimpio";
 import { urlConAviso } from "@/components/AvisoGuardado";
 import Link from "next/link";
 import { obtenerSesion } from "@/lib/sesion-cliente";
@@ -358,7 +359,7 @@ function EditarRutaContenido() {
   );
 }
 
-export default function EditarRutaPage() {
+function ContenidoEditarRutaPage() {
   return (
     <Suspense
       fallback={
@@ -372,5 +373,14 @@ export default function EditarRutaPage() {
     >
       <EditarRutaContenido />
     </Suspense>
+  );
+}
+
+// Al salir se borra lo escrito: la próxima visita empieza limpia.
+export default function EditarRutaPage() {
+  return (
+    <EmpezarLimpio>
+      <ContenidoEditarRutaPage />
+    </EmpezarLimpio>
   );
 }

@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import EmpezarLimpio from "@/components/EmpezarLimpio";
 import { urlConAviso } from "@/components/AvisoGuardado";
 import {
   ArrowLeft,
@@ -22,7 +23,7 @@ interface TicketFormulario {
   cantidad_galones: string;
 }
 
-export default function NuevaCompraCombustiblePage() {
+function ContenidoNuevaCompraCombustiblePage() {
   const router = useRouter();
   const siguienteId = useRef(1);
 
@@ -406,5 +407,14 @@ export default function NuevaCompraCombustiblePage() {
         </form>
       </div>
     </main>
+  );
+}
+
+// Al salir se borra lo escrito: la próxima visita empieza limpia.
+export default function NuevaCompraCombustiblePage() {
+  return (
+    <EmpezarLimpio>
+      <ContenidoNuevaCompraCombustiblePage />
+    </EmpezarLimpio>
   );
 }

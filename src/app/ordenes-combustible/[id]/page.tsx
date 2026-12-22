@@ -2,8 +2,11 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import EmpezarLimpio from "@/components/EmpezarLimpio";
 import { ArrowLeft, Printer, Fuel, Loader2, XCircle, Ban } from "lucide-react";
 import { obtenerSesion } from "@/lib/sesion-cliente";
+import AvisoNoImprimible from "@/components/AvisoNoImprimible";
+import EstilosImpresion from "@/components/EstilosImpresion";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { type OrdenCombustible, type MovimientoHistorial, type Accion } from "./_componentes/tipos";
 import { formatoFecha, aparienciaEstado } from "./_componentes/utilidades";
@@ -265,7 +268,7 @@ function ContenidoDetalleOrdenCombustible() {
 
   return (
     <>
-      <style jsx global>{`
+      <EstilosImpresion css={`
         @media print {
           /* Margen 0: el navegador no imprime URL, fecha ni título. */
           @page {
@@ -419,14 +422,21 @@ function ContenidoDetalleOrdenCombustible() {
         .nombre-firma {
           margin-top: 1.5mm;
         }
-      `}</style>
+      `} />
 
       {/* FORMATO PARA IMPRESIÓN */}
 
       <div className="area-impresion">
         <div className="hoja-impresion">
-          <FormatoOrdenImpresion orden={orden} />
-          <FormatoOrdenImpresion orden={orden} esCopia />
+          {/* El formato solo se carga si está aprobada (también para Ctrl+P). */}
+          {orden.estado === "aprobada" ? (
+            <>
+              <FormatoOrdenImpresion orden={orden} />
+              <FormatoOrdenImpresion orden={orden} esCopia />
+            </>
+          ) : (
+            <AvisoNoImprimible estado={orden.estado} />
+          )}
         </div>
       </div>
 
@@ -484,14 +494,16 @@ function ContenidoDetalleOrdenCombustible() {
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={imprimirOrden}
-                className="btn btn-primario btn-sm"
-              >
-                <Printer size={15} />
-                Generar PDF
-              </button>
+              {orden.estado === "aprobada" && (
+                <button
+                  type="button"
+                  onClick={imprimirOrden}
+                  className="btn btn-primario btn-sm"
+                >
+                  <Printer size={15} />
+                  Generar PDF
+                </button>
+              )}
             </div>
           </div>
 
@@ -585,7 +597,7 @@ function ContenidoDetalleOrdenCombustible() {
 // PÁGINA PRINCIPAL CON SUSPENSE
 // =====================================================
 
-export default function DetalleOrdenCombustiblePage() {
+function ContenidoDetalleOrdenCombustiblePage() {
   return (
     <Suspense
       fallback={
@@ -601,5 +613,14 @@ export default function DetalleOrdenCombustiblePage() {
     >
       <ContenidoDetalleOrdenCombustible />
     </Suspense>
+  );
+}
+
+// Al salir se borra lo escrito: la próxima visita empieza limpia.
+export default function DetalleOrdenCombustiblePage() {
+  return (
+    <EmpezarLimpio>
+      <ContenidoDetalleOrdenCombustiblePage />
+    </EmpezarLimpio>
   );
 }

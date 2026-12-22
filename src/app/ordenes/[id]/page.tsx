@@ -1,9 +1,12 @@
 "use client";
 import { Suspense, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import EmpezarLimpio from "@/components/EmpezarLimpio";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { ClipboardList, Loader2, XCircle, Ban, Trash2, Printer } from "lucide-react";
 import { obtenerSesion } from "@/lib/sesion-cliente";
+import AvisoNoImprimible from "@/components/AvisoNoImprimible";
+import EstilosImpresion from "@/components/EstilosImpresion";
 import { type Orden, type RegistroHistorial, type RespuestaDetalle } from "./_componentes/tipos";
 import { aparienciaEstado, formatoFecha } from "./_componentes/utilidades";
 import { FormatoOrdenImpresion } from "./_componentes/FormatoOrdenImpresion";
@@ -277,7 +280,7 @@ function DetalleOrdenContenido() {
 
   return (
     <>
-      <style>{`
+      <EstilosImpresion css={`
         @page {
           size: A4 portrait;
           margin: 8mm;
@@ -302,6 +305,9 @@ function DetalleOrdenContenido() {
 
           .copia-orden {
             position: relative;
+            /* La marca COPIA (z-index -1) queda detrás del texto, pero no
+               detrás del fondo blanco de la página. */
+            isolation: isolate;
             height: 132mm;
             width: 100%;
             break-inside: avoid;
@@ -382,11 +388,18 @@ function DetalleOrdenContenido() {
             display: none !important;
           }
         }
-      `}</style>
+      `} />
 
       <div className="orden-print hidden print:block">
-        <FormatoOrdenImpresion orden={orden} />
-        <FormatoOrdenImpresion orden={orden} esCopia />
+        {/* El formato solo se carga si está aprobada (también para Ctrl+P). */}
+        {orden.estado === "aprobada" ? (
+          <>
+            <FormatoOrdenImpresion orden={orden} />
+            <FormatoOrdenImpresion orden={orden} esCopia />
+          </>
+        ) : (
+          <AvisoNoImprimible estado={orden.estado} />
+        )}
       </div>
 
       <div className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6 lg:px-8 print:hidden">
@@ -529,7 +542,7 @@ function DetalleOrdenContenido() {
 // PÁGINA CON SUSPENSE PARA NEXT.JS
 // =====================================================
 
-export default function DetalleOrdenPage() {
+function ContenidoDetalleOrdenPage() {
   return (
     <Suspense
       fallback={
@@ -540,5 +553,14 @@ export default function DetalleOrdenPage() {
     >
       <DetalleOrdenContenido />
     </Suspense>
+  );
+}
+
+// Al salir se borra lo escrito: la próxima visita empieza limpia.
+export default function DetalleOrdenPage() {
+  return (
+    <EmpezarLimpio>
+      <ContenidoDetalleOrdenPage />
+    </EmpezarLimpio>
   );
 }

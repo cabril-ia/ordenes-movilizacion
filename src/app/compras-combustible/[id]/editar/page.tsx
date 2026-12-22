@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import EmpezarLimpio from "@/components/EmpezarLimpio";
 import { urlConAviso } from "@/components/AvisoGuardado";
 import Link from "next/link";
 import {
@@ -305,7 +306,7 @@ function ContenidoEditarCompra() {
   );
 }
 
-export default function EditarCompraCombustiblePage() {
+function ContenidoEditarCompraCombustiblePage() {
   return (
     <Suspense
       fallback={
@@ -316,5 +317,14 @@ export default function EditarCompraCombustiblePage() {
     >
       <ContenidoEditarCompra />
     </Suspense>
+  );
+}
+
+// Al salir se borra lo escrito: la próxima visita empieza limpia.
+export default function EditarCompraCombustiblePage() {
+  return (
+    <EmpezarLimpio>
+      <ContenidoEditarCompraCombustiblePage />
+    </EmpezarLimpio>
   );
 }

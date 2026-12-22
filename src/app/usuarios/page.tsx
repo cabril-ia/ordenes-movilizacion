@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { useConfirmar } from "@/components/ConfirmDialog";
+import PasswordTemporalModal, {
+  type PasswordTemporal,
+} from "@/components/PasswordTemporalModal";
 import { useRouter } from "next/navigation";
 import { obtenerSesion } from "@/lib/sesion-cliente";
 import {
@@ -22,6 +25,7 @@ import {
   CheckCircle2,
   XCircle,
   LockOpen,
+  KeyRound,
 } from "lucide-react";
 
 type Usuario = {
@@ -33,6 +37,27 @@ type Usuario = {
   created_at: string;
   // Bloqueado por 3 intentos fallidos de inicio de sesión (o null).
   bloqueado_hasta: string | null;
+  // Contraseña temporal sin cambiar (null si ya puso la suya).
+  acceso: "pendiente" | "temporal" | "caducada" | null;
+  temporal_vence: string | null;
+};
+
+const ETIQUETA_ACCESO = {
+  pendiente: {
+    texto: "Pendiente de primer ingreso",
+    color: "bg-sky-50 text-sky-700",
+    detalle: "Todavía no ha entrado al sistema.",
+  },
+  temporal: {
+    texto: "Contraseña temporal",
+    color: "bg-sky-50 text-sky-700",
+    detalle: "Aún no ha puesto su propia contraseña.",
+  },
+  caducada: {
+    texto: "Contraseña caducada",
+    color: "bg-red-50 text-red-700",
+    detalle: "No puede entrar. Restablece su contraseña.",
+  },
 };
 
 type DatosFormulario = {
@@ -67,6 +92,16 @@ export default function UsuariosPage() {
   const [cambiandoEstado, setCambiandoEstado] = useState<string | null>(
     null
   );
+
+  // Quien tiene la sesión: no puede restablecer su propia contraseña.
+  const [miId, setMiId] = useState("");
+  const [passwordTemporal, setPasswordTemporal] =
+    useState<PasswordTemporal | null>(null);
+
+  // Next.js conserva la pantalla oculta al salir: que no quede la contraseña.
+  useLayoutEffect(() => {
+    return () => setPasswordTemporal(null);
+  }, []);
 
   const cargarUsuarios = async () => {
     setCargando(true);
@@ -112,6 +147,7 @@ export default function UsuariosPage() {
         return;
       }
 
+      setMiId(sesion.usuarioId);
       setVerificandoAcceso(false);
       await cargarUsuarios();
     }
@@ -274,6 +310,50 @@ export default function UsuariosPage() {
         err instanceof Error
           ? err.message
           : "Ocurrió un error al desbloquear el usuario."
+      );
+    } finally {
+      setCambiandoEstado(null);
+    }
+  };
+
+  const restablecerPassword = async (usuario: Usuario) => {
+    const confirmado = await pedirConfirmacion(
+      `¿Restablecer la contraseña de ${usuario.nombre}? Su contraseña actual dejará de servir y se creará una temporal.`
+    );
+
+    if (!confirmado) return;
+
+    setCambiandoEstado(usuario.id);
+    setError("");
+    setMensaje("");
+
+    try {
+      const response = await fetch(
+        `/api/usuarios/${usuario.id}/restablecer-password`,
+        { method: "POST" }
+      );
+
+      const resultado = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          resultado.error || "No se pudo restablecer la contraseña."
+        );
+      }
+
+      setPasswordTemporal({
+        nombre: usuario.nombre,
+        email: usuario.email,
+        password: resultado.password,
+        dias: resultado.dias,
+      });
+
+      await cargarUsuarios();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Ocurrió un error al restablecer la contraseña."
       );
     } finally {
       setCambiandoEstado(null);
@@ -604,6 +684,20 @@ export default function UsuariosPage() {
                                   Bloqueado
                                 </span>
                               )}
+                              {usuario.activo && usuario.acceso && (
+                                <span
+                                  className={`badge mt-1 ml-1 px-2 py-0.5 font-medium ${
+                                    ETIQUETA_ACCESO[usuario.acceso].color
+                                  }`}
+                                  title={`${ETIQUETA_ACCESO[usuario.acceso].detalle}${
+                                    usuario.temporal_vence
+                                      ? ` ${usuario.acceso === "caducada" ? "Venció" : "Vence"} el ${formatoFecha(usuario.temporal_vence)}.`
+                                      : ""
+                                  }`}
+                                >
+                                  {ETIQUETA_ACCESO[usuario.acceso].texto}
+                                </span>
+                              )}
                             </div>
                           </div>
                         </td>
@@ -644,6 +738,18 @@ export default function UsuariosPage() {
                               </button>
                             )}
 
+                            {usuario.activo && usuario.id !== miId && (
+                              <button
+                                type="button"
+                                onClick={() => restablecerPassword(usuario)}
+                                disabled={cambiandoEstado === usuario.id}
+                                title="Restablecer contraseña"
+                                className={`${claseAccion} disabled:cursor-not-allowed disabled:opacity-50`}
+                              >
+                                <KeyRound size={16} />
+                              </button>
+                            )}
+
                             <button
                               type="button"
                               onClick={() => cambiarEstado(usuario)}
@@ -678,6 +784,13 @@ export default function UsuariosPage() {
           )}
         </section>
       </div>
+
+      {passwordTemporal && (
+        <PasswordTemporalModal
+          datos={passwordTemporal}
+          alCerrar={() => setPasswordTemporal(null)}
+        />
+      )}
 
       {/* Modal de edición */}
       {usuarioEditando && (

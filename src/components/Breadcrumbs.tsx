@@ -19,6 +19,7 @@ const nombresRutas: Record<string, string> = {
   vehiculos: "Vehículos",
   rutas: "Rutas",
   usuarios: "Usuarios",
+  perfil: "Mi perfil",
   reportes: "Reportes",
   login: "Iniciar sesión",
   "cambiar-password": "Cambiar contraseña",

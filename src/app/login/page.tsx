@@ -155,6 +155,10 @@ export default function LoginPage() {
                   className="campo w-full pl-10 pr-4"
                 />
               </div>
+
+              <p className="mt-2 text-xs text-slate-500">
+                ¿No la recuerdas? Pide a un administrador que la restablezca.
+              </p>
             </div>
 
             {/* Solo mientras no haya un error del intento actual. */}

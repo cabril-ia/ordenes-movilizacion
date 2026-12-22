@@ -254,11 +254,6 @@ body {
     page-break-inside: avoid;
   }
 
-  .copia-secundaria {
-    break-before: page;
-    page-break-before: always;
-  }
-
   .encabezado-mov-grid {
     margin-bottom: 4px;
   }

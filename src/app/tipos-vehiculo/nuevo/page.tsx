@@ -4,11 +4,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import EmpezarLimpio from "@/components/EmpezarLimpio";
 import { urlConAviso } from "@/components/AvisoGuardado";
 import { ArrowLeft, Save, Tags, Loader2, AlertCircle } from "lucide-react";
 import Breadcrumbs from "@/components/Breadcrumbs";
 
-export default function NuevoTipoVehiculoPage() {
+function ContenidoNuevoTipoVehiculoPage() {
   const router = useRouter();
 
   const [nombre, setNombre] = useState("");
@@ -143,5 +144,14 @@ export default function NuevoTipoVehiculoPage() {
         </form>
       </div>
     </main>
+  );
+}
+
+// Al salir se borra lo escrito: la próxima visita empieza limpia.
+export default function NuevoTipoVehiculoPage() {
+  return (
+    <EmpezarLimpio>
+      <ContenidoNuevoTipoVehiculoPage />
+    </EmpezarLimpio>
   );
 }

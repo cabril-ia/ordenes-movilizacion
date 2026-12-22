@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { useRouter } from "next/navigation";
+import EmpezarLimpio from "@/components/EmpezarLimpio";
 import { urlConAviso } from "@/components/AvisoGuardado";
 import { obtenerSesion } from "@/lib/sesion-cliente";
 import {
@@ -20,7 +21,7 @@ import {
 
 type Rol = "administrador" | "operador";
 
-export default function NuevoUsuarioPage() {
+function ContenidoNuevoUsuarioPage() {
   const router = useRouter();
   const [verificandoAcceso, setVerificandoAcceso] = useState(true);
 
@@ -345,8 +346,8 @@ export default function NuevoUsuarioPage() {
               <Info size={16} className="mt-0.5 shrink-0 text-blue-600" />
               <p className="text-xs text-blue-800">
                 La cuenta quedará habilitada y el usuario deberá cambiar esta
-                contraseña temporal en su primer inicio de sesión. Entrégala por
-                un medio seguro.
+                contraseña temporal en su primer inicio de sesión. Caduca en 7
+                días si no la usa. Entrégala por un medio seguro.
               </p>
             </div>
 
@@ -388,5 +389,14 @@ export default function NuevoUsuarioPage() {
         </section>
       </div>
     </main>
+  );
+}
+
+// Al salir se borra lo escrito: la próxima visita empieza limpia.
+export default function NuevoUsuarioPage() {
+  return (
+    <EmpezarLimpio>
+      <ContenidoNuevoUsuarioPage />
+    </EmpezarLimpio>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import EmpezarLimpio from "@/components/EmpezarLimpio";
 import { urlConAviso } from "@/components/AvisoGuardado";
 import Link from "next/link";
 import Breadcrumbs from "@/components/Breadcrumbs";
@@ -99,7 +100,7 @@ function fechaDeHoy() {
     .slice(0, 10);
 }
 
-export default function NuevaOrdenCombustiblePage() {
+function ContenidoNuevaOrdenCombustiblePage() {
   const router = useRouter();
 
   const [verificandoAcceso, setVerificandoAcceso] = useState(true);
@@ -812,5 +813,14 @@ export default function NuevaOrdenCombustiblePage() {
         )}
       </div>
     </div>
+  );
+}
+
+// Al salir se borra lo escrito: la próxima visita empieza limpia.
+export default function NuevaOrdenCombustiblePage() {
+  return (
+    <EmpezarLimpio>
+      <ContenidoNuevaOrdenCombustiblePage />
+    </EmpezarLimpio>
   );
 }
