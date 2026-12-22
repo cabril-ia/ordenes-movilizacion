@@ -46,7 +46,6 @@ function DetalleOrdenContenido() {
         setCargando(true);
         setError("");
 
-        // Verificar sesión (compartida entre pantallas)
         const sesion = await obtenerSesion();
 
         if (!sesion) {
@@ -58,7 +57,6 @@ function DetalleOrdenContenido() {
 
         setRolUsuario(sesion.rol);
 
-        // Consultar el detalle después de validar el acceso
         const respuesta = await fetch(`/api/ordenes/${ordenId}`, {
           cache: "no-store",
         });
@@ -66,9 +64,7 @@ function DetalleOrdenContenido() {
         const resultado = await respuesta.json();
 
         if (!respuesta.ok) {
-          throw new Error(
-            resultado.error || "No se pudo consultar la orden."
-          );
+          throw new Error(resultado.error || "No se pudo consultar la orden.");
         }
 
         const datos = resultado as RespuestaDetalle;
@@ -140,9 +136,7 @@ function DetalleOrdenContenido() {
       const resultado = await respuesta.json();
 
       if (!respuesta.ok) {
-        throw new Error(
-          resultado.error || "No se pudo procesar la decisión."
-        );
+        throw new Error(resultado.error || "No se pudo procesar la decisión.");
       }
 
       const respuestaDetalle = await fetch(`/api/ordenes/${ordenId}`, {
@@ -159,10 +153,8 @@ function DetalleOrdenContenido() {
 
       setOrden(datosDetalle.data.orden);
       setHistorial(datosDetalle.data.historial ?? []);
-
       setMotivoRechazo("");
       setComentarioAprobacion("");
-
       setMensajeAccion(
         accion === "aprobar"
           ? "La orden se aprobó correctamente."
@@ -280,118 +272,41 @@ function DetalleOrdenContenido() {
 
   return (
     <>
-      <EstilosImpresion css={`
-        @page {
-          size: A4 portrait;
-          margin: 8mm;
-        }
-
-        @media print {
-          body {
-            margin: 0 !important;
-            padding: 0 !important;
-            background: white !important;
+      <EstilosImpresion
+        css={`
+          @page {
+            size: A4 portrait;
+            margin: 5mm;
           }
 
-          .orden-print {
-            display: flex !important;
-            flex-direction: column;
-            justify-content: space-between;
-            width: 100%;
-            height: 281mm;
-            color: black;
-            font-family: Arial, sans-serif;
-          }
+          @media print {
+            body {
+              margin: 0 !important;
+              padding: 0 !important;
+              background: white !important;
+            }
 
-          .copia-orden {
-            position: relative;
-            /* La marca COPIA (z-index -1) queda detrás del texto, pero no
-               detrás del fondo blanco de la página. */
-            isolation: isolate;
-            height: 132mm;
-            width: 100%;
-            break-inside: avoid;
-            page-break-inside: avoid;
-          }
+            .orden-print {
+              display: block !important;
+              width: 100%;
+              color: #000;
+              font-family: Arial, sans-serif;
+            }
 
-          .tabla-orden {
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: fixed;
-            font-size: 8pt;
-          }
+            .orden-print .tabla-orden th,
+            .orden-print .tabla-orden td {
+              border: 1.2px solid #000;
+              vertical-align: middle;
+            }
 
-          .tabla-orden th,
-          .tabla-orden td {
-            border: 1px solid black;
-            padding: 4px 3px;
-            text-align: center;
-            vertical-align: middle;
-            overflow-wrap: anywhere;
+            .print\\:hidden {
+              display: none !important;
+            }
           }
-
-          .tabla-orden th {
-            font-weight: bold;
-          }
-
-          .encabezado-institucional {
-            font-size: 11pt;
-            height: 9mm;
-          }
-
-          .titulo-orden {
-            font-size: 10pt;
-            height: 8mm;
-          }
-
-          .siglas-conductor {
-            font-size: 25pt;
-            font-weight: normal;
-            width: 19%;
-          }
-
-          .celda-label {
-            font-weight: bold;
-            font-size: 7.5pt;
-          }
-
-          .celda-centrada {
-            text-align: center;
-          }
-
-          .fila-datos {
-            height: 22mm;
-          }
-
-          .firmas-orden {
-            display: flex;
-            justify-content: space-between;
-            margin-top: 22mm;
-            padding: 0 8mm;
-            font-size: 8pt;
-            font-weight: bold;
-            text-align: center;
-          }
-
-          .marca-copia {
-            position: absolute;
-            bottom: 0;
-            left: 35%;
-            color: #bdbdbd;
-            font-size: 28pt;
-            letter-spacing: 8px;
-            font-weight: normal;
-            z-index: -1;
-          }
-
-          .print\\:hidden {
-            display: none !important;
-          }
-        }
-      `} />
+        `}
+      />
 
       <div className="orden-print hidden print:block">
-        {/* El formato solo se carga si está aprobada (también para Ctrl+P). */}
         {orden.estado === "aprobada" ? (
           <>
             <FormatoOrdenImpresion orden={orden} />
@@ -406,7 +321,6 @@ function DetalleOrdenContenido() {
         <div className="mx-auto max-w-7xl space-y-5">
           <Breadcrumbs />
 
-          {/* ENCABEZADO */}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-700">
@@ -418,9 +332,7 @@ function DetalleOrdenContenido() {
                   <h1 className="text-lg font-bold text-slate-900">
                     Orden N.º {orden.numero_orden}
                   </h1>
-                  <span
-                    className={`badge ${estado.clases}`}
-                  >
+                  <span className={`badge ${estado.clases}`}>
                     <IconoEstado size={14} />
                     {estado.etiqueta}
                   </span>
@@ -463,7 +375,6 @@ function DetalleOrdenContenido() {
             </div>
           </div>
 
-          {/* ALERTAS DE MOTIVO DE RECHAZO O ANULACIÓN */}
           {orden.estado === "rechazada" && orden.motivo_rechazo && (
             <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-red-800">
@@ -488,16 +399,11 @@ function DetalleOrdenContenido() {
             </div>
           )}
 
-          {/* LAYOUT PRINCIPAL DE 2 COLUMNAS PARA EVITAR DESPLAZAMIENTO */}
           <div className="grid items-start gap-4 lg:grid-cols-12">
-            {/* COLUMNA IZQUIERDA: DATOS DE LA ORDEN */}
             <div className="space-y-4 lg:col-span-8">
-              <DatosOrden
-                orden={orden}
-              />
+              <DatosOrden orden={orden} />
             </div>
 
-            {/* COLUMNA DERECHA FIJA: DECISIÓN RÁPIDA, HISTORIAL Y REGISTRO */}
             <div className="space-y-4 lg:sticky lg:top-4 lg:col-span-4">
               <PanelAprobacion
                 esPendienteAdmin={esPendienteAdmin}
@@ -511,13 +417,9 @@ function DetalleOrdenContenido() {
                 manejarDecision={manejarDecision}
               />
 
-              <HistorialOrden
-                historial={historial}
-              />
+              <HistorialOrden historial={historial} />
 
-              <RegistroOrden
-                orden={orden}
-              />
+              <RegistroOrden orden={orden} />
             </div>
           </div>
         </div>
@@ -538,10 +440,6 @@ function DetalleOrdenContenido() {
   );
 }
 
-// =====================================================
-// PÁGINA CON SUSPENSE PARA NEXT.JS
-// =====================================================
-
 function ContenidoDetalleOrdenPage() {
   return (
     <Suspense
@@ -556,7 +454,6 @@ function ContenidoDetalleOrdenPage() {
   );
 }
 
-// Al salir se borra lo escrito: la próxima visita empieza limpia.
 export default function DetalleOrdenPage() {
   return (
     <EmpezarLimpio>

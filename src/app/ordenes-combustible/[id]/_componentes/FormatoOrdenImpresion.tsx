@@ -85,7 +85,7 @@ export function FormatoOrdenImpresion({
 
       <div className="fila-datos-comb">
         <span>DATOS</span>
-        <span className="tipo-copia">{esCopia ? "COPIA" : "ORIGINAL"}</span>
+        <span className="tipo-copia">{esCopia}</span>
         <span className="solicitud-comb">
           SOLICITUD N°:
           <span className="numero-solicitud">{orden.numero_solicitud}</span>
@@ -131,6 +131,7 @@ export function FormatoOrdenImpresion({
           <div className="nombre-firma">Administrador de Combustible</div>
         </div>
       </div>
+      {esCopia && <div className="marca-copia">C O P I A</div>}
     </div>
   );
 }

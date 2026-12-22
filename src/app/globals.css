@@ -11,7 +11,9 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -243,48 +245,109 @@ body {
 }
 
 @page {
-  margin: 8mm;
+  size: A4 portrait;
+  margin: 5mm;
 }
 
 @media print {
-  .copia-orden {
+  .orden-print .copia-orden {
+    position: relative;
     padding: 0;
     margin: 0;
     break-inside: avoid;
     page-break-inside: avoid;
+    break-after: auto !important;
+    page-break-after: auto !important;
   }
 
-  .encabezado-mov-grid {
-    margin-bottom: 4px;
+  /* Dos copias en 1 hoja A4 con separador sutil */
+  .orden-print .copia-orden:not(.copia-secundaria) {
+    margin-bottom: 4.5mm;
+    padding-bottom: 3.5mm;
+    border-bottom: 1px dashed #94a3b8;
   }
 
-  .logo-mov-img {
+  .orden-print .encabezado-mov-grid {
+    margin-bottom: 3px;
+  }
+
+  .orden-print .logo-mov-img {
     height: 32px;
   }
 
-  .tabla-orden th,
-  .tabla-orden td {
-    padding: 3px 4px;
-    font-size: 9px;
-    line-height: 1.12;
+  .orden-print .titulo-mov-distrito {
+    font-size: 11.5px;
   }
 
-  .tabla-orden .celda-label {
-    font-size: 8px;
-    padding: 3px 4px;
+  .orden-print .titulo-mov-sub {
+    font-size: 10.5px;
   }
 
-  .firmas-orden {
-    margin-top: 6px;
-    column-gap: 30px;
+  .orden-print .encabezado-mov-der {
+    font-size: 9.5px;
+    max-width: 185px;
   }
 
-  .linea-firma-orden {
-    height: 20px;
-    margin-bottom: 4px;
+  .orden-print .tabla-orden th,
+  .orden-print .tabla-orden td {
+    padding: 3.5px 4.5px;
+    font-size: 10.8px;
+    line-height: 1.15;
+  }
+
+  .orden-print .tabla-orden .celda-label {
+    font-size: 9.8px;
+    padding: 3.5px 4.5px;
+    white-space: nowrap;
+  }
+
+  .orden-print .tabla-orden .celda-destino {
+    font-size: 11.2px;
+    font-weight: 700;
+    text-align: center;
+    padding: 4px 6px;
+  }
+
+  .orden-print .tabla-orden .celda-obs {
+    font-size: 9.8px;
+    text-align: center;
+    padding: 4px 4px;
+  }
+
+  .orden-print .fila-datos {
+    height: 15mm;
+  }
+
+  .orden-print .firmas-orden {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+    margin-top: 4.5mm;
+    padding: 0;
+  }
+
+  .orden-print .titulo-firma-orden,
+  .orden-print .subtexto-firma-orden {
+    font-size: 10.2px;
+  }
+
+  .orden-print .linea-firma-orden {
+    height: 14px;
+    margin-bottom: 3px;
     border-bottom-color: #0f172a;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+
+  .orden-print .marca-copia {
+    margin-top: 2mm;
+    text-align: center;
+    font-size: 14px;
+    letter-spacing: 9px;
+    color: #64748b;
+    font-weight: 600;
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   .encabezado-comb-der,
@@ -300,3 +363,4 @@ body {
     print-color-adjust: exact;
   }
 }
+

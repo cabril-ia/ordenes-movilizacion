@@ -422,6 +422,18 @@ function ContenidoDetalleOrdenCombustible() {
         .nombre-firma {
           margin-top: 1.5mm;
         }
+
+        .marca-copia {
+            position: absolute;
+            top: 90%;
+            bottom: 0;
+            left: 35%;
+            color: #bdbdbd;
+            font-size: 28pt;
+            letter-spacing: 8px;
+            font-weight: normal;
+            z-index: -1;
+          }
       `} />
 
       {/* FORMATO PARA IMPRESIÓN */}
